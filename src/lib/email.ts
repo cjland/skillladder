@@ -1,15 +1,56 @@
 import "server-only";
-import { reportError } from "@/lib/errors";
+import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import { reportError, type ErrorInfo } from "@/lib/errors";
 
 /**
- * Sends email through Resend (https://resend.com) when RESEND_API_KEY and
- * EMAIL_FROM are set. Otherwise the email is logged instead of sent, and the
- * caller can show the link on screen while ERROR_MODE is on.
+ * Outgoing email. Provider is picked from environment variables:
+ *
+ *   Amazon SES:  SES_REGION, SES_ACCESS_KEY_ID, SES_SECRET_ACCESS_KEY, EMAIL_FROM
+ *   Resend:      RESEND_API_KEY, EMAIL_FROM
+ *
+ * (SES_ prefix, not AWS_, because Vercel reserves the AWS_* names.)
+ * With neither configured, email is logged instead of sent and callers can
+ * show the link on screen while ERROR_MODE is on.
  */
-export type SendResult = { delivered: boolean; reason?: string };
+export type EmailProvider = "ses" | "resend" | "none";
+export type SendResult = { delivered: boolean; provider: EmailProvider; messageId?: string; reason?: string; error?: ErrorInfo };
+
+export function emailProvider(): EmailProvider {
+  const from = process.env.EMAIL_FROM;
+  if (from && process.env.SES_REGION && process.env.SES_ACCESS_KEY_ID && process.env.SES_SECRET_ACCESS_KEY) return "ses";
+  if (from && process.env.RESEND_API_KEY) return "resend";
+  return "none";
+}
 
 export function emailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  return emailProvider() !== "none";
+}
+
+/** Which email settings are present (names only, never values) — for /api/health and admin. */
+export function emailConfigStatus() {
+  const has = (k: string) => (process.env[k] ? "set" : "missing");
+  return {
+    provider: emailProvider(),
+    EMAIL_FROM: process.env.EMAIL_FROM ?? "missing", // a from-address isn't secret
+    SES_REGION: process.env.SES_REGION ?? "missing",
+    SES_ACCESS_KEY_ID: has("SES_ACCESS_KEY_ID"),
+    SES_SECRET_ACCESS_KEY: has("SES_SECRET_ACCESS_KEY"),
+    RESEND_API_KEY: has("RESEND_API_KEY"),
+  };
+}
+
+let _ses: SESv2Client | null = null;
+function ses(): SESv2Client {
+  if (!_ses) {
+    _ses = new SESv2Client({
+      region: process.env.SES_REGION,
+      credentials: {
+        accessKeyId: process.env.SES_ACCESS_KEY_ID!,
+        secretAccessKey: process.env.SES_SECRET_ACCESS_KEY!,
+      },
+    });
+  }
+  return _ses;
 }
 
 export async function sendEmail(msg: {
@@ -18,42 +59,52 @@ export async function sendEmail(msg: {
   text: string;
   html?: string;
 }): Promise<SendResult> {
-  if (!emailConfigured()) {
+  const provider = emailProvider();
+  const maskedTo = msg.to.replace(/^(.).*(@.*)$/, "$1***$2");
+
+  if (provider === "none") {
     console.warn(
-      JSON.stringify({
-        level: "warn",
-        where: "send-email",
-        message: "Email not configured (RESEND_API_KEY / EMAIL_FROM); not sent",
-        to: msg.to.replace(/^(.).*(@.*)$/, "$1***$2"),
-        subject: msg.subject,
-      }),
+      JSON.stringify({ level: "warn", where: "send-email", message: "Email not configured; not sent", to: maskedTo, subject: msg.subject }),
     );
-    return { delivered: false, reason: "not_configured" };
+    return { delivered: false, provider, reason: "not_configured" };
   }
 
   try {
+    if (provider === "ses") {
+      const out = await ses().send(
+        new SendEmailCommand({
+          FromEmailAddress: process.env.EMAIL_FROM,
+          Destination: { ToAddresses: [msg.to] },
+          Content: {
+            Simple: {
+              Subject: { Data: msg.subject, Charset: "UTF-8" },
+              Body: {
+                Text: { Data: msg.text, Charset: "UTF-8" },
+                ...(msg.html ? { Html: { Data: msg.html, Charset: "UTF-8" } } : {}),
+              },
+            },
+          },
+        }),
+      );
+      console.info(JSON.stringify({ level: "info", where: "send-email", provider, to: maskedTo, messageId: out.MessageId }));
+      return { delivered: true, provider, messageId: out.MessageId };
+    }
+
+    // Resend
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: process.env.EMAIL_FROM,
-        to: [msg.to],
-        subject: msg.subject,
-        text: msg.text,
-        html: msg.html,
-      }),
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       throw new Error(`Resend responded ${res.status}: ${body.slice(0, 300)}`);
     }
-    return { delivered: true };
+    const json = (await res.json().catch(() => ({}))) as { id?: string };
+    return { delivered: true, provider, messageId: json.id };
   } catch (err) {
-    reportError("send-email", err, { subject: msg.subject });
-    return { delivered: false, reason: "send_failed" };
+    const info = reportError("send-email", err, { provider, to: maskedTo, subject: msg.subject });
+    return { delivered: false, provider, reason: "send_failed", error: info };
   }
 }
 

@@ -54,9 +54,32 @@ Later schema changes: `npm run db:push` from a machine with `DATABASE_URL` in `.
 - Rate limiting via `auth_attempts`: 8 failed sign-ins per email / 30 per IP in 15 minutes; 3 reset requests per email.
 - Password reset links are single-use, expire in 60 minutes, and sign out other devices.
 - Forgot-password gives the same answer whether or not the email exists.
-- Email is sent through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are set. Until then, with `ERROR_MODE=on`,
-  the reset link is shown on screen so you can test.
+- Email: see **Email (Amazon SES)** below. Until it's configured, with `ERROR_MODE=on` the reset link is shown on screen.
 - Admin access = `users.platform_role = 'super_admin'`.
+
+## Email (Amazon SES)
+
+Vercel env vars (`SES_` prefix because Vercel reserves `AWS_*`):
+
+| Variable | Example |
+|---|---|
+| `SES_REGION` | `us-east-2` (where your identities are verified) |
+| `SES_ACCESS_KEY_ID` | IAM access key ID (mark Sensitive) |
+| `SES_SECRET_ACCESS_KEY` | IAM secret (mark Sensitive) |
+| `EMAIL_FROM` | `SkillLadder <no-reply@nssa.org>` — must be a verified identity or on a verified domain |
+
+IAM: a dedicated user (`skillladder-ses-sender`, no console access) with only this policy:
+
+```json
+{ "Version": "2012-10-17",
+  "Statement": [{ "Effect": "Allow", "Action": ["ses:SendEmail", "ses:SendRawEmail"], "Resource": "*" }] }
+```
+
+Test from **/admin → Email delivery → Send test email**. Failures show SES's error with a fix-it hint
+(unverified address/sandbox, bad key, missing permission, wrong region). While the SES account is in the
+sandbox, recipients must also be verified identities.
+
+Resend is also supported (`RESEND_API_KEY` + `EMAIL_FROM`); SES wins if both are set.
 
 ## Error handling & ERROR_MODE
 

@@ -165,7 +165,7 @@ export async function requestPasswordReset(_prev: FormState, formData: FormData)
       html: `<p>Hi ${escapeHtml(user.firstName)},</p><p><a href="${link}">Set a new password</a> (this link expires in ${RESET_MINUTES} minutes).</p><p>If you didn't ask for this, you can ignore this email.</p>`,
     });
 
-    if (!sent.delivered && isErrorMode()) return { ...done, devLink: path };
+    if (!sent.delivered && isErrorMode()) return { ...done, devLink: path, error: sent.error };
     return done;
   } catch (err) {
     return { error: reportError("forgot-password-action", err, { cohortSlug }), values };

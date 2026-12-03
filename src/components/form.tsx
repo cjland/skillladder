@@ -49,7 +49,7 @@ export function Notice({ tone, children }: { tone: "info" | "warn" | "success"; 
 export function DevLinkNotice({ href, label }: { href: string; label: string }) {
   return (
     <div className="rounded-lg border-2 border-dashed border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
-      <p className="font-semibold">ERROR_MODE: email isn&apos;t set up yet, so here is the link that would have been sent:</p>
+      <p className="font-semibold">ERROR_MODE: the email wasn&apos;t sent, so here is the link it would have contained:</p>
       <a href={href} className="mt-1 block break-all font-mono text-sl-blue underline">
         {label}
       </a>

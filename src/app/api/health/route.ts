@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { isErrorMode, reportError } from "@/lib/errors";
+import { emailConfigStatus } from "@/lib/email";
 
 /**
  * GET /api/health
@@ -33,6 +34,7 @@ export async function GET() {
       NODE_ENV: process.env.NODE_ENV,
       VERCEL_ENV: process.env.VERCEL_ENV ?? "(local)",
     };
+    checks.email = emailConfigStatus();
     checks.deployment = {
       commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "(local)",
       branch: process.env.VERCEL_GIT_COMMIT_REF ?? "(local)",

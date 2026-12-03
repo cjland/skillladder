@@ -101,6 +101,11 @@ async function UserMenu({ slug }: { slug: string }) {
   }
   return (
     <div className="flex items-center gap-3 text-sm">
+      {user.platformRole === "super_admin" ? (
+        <Link href="/admin" className="rounded-lg bg-white/15 px-3 py-1.5 hover:bg-white/25">
+          Admin
+        </Link>
+      ) : null}
       <Link href={`/c/${slug}/me`} className="font-medium hover:underline">
         {user.firstName}
       </Link>

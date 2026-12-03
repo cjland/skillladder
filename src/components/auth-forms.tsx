@@ -64,6 +64,7 @@ export function ForgotForm({ cohortSlug }: { cohortSlug: string }) {
     return (
       <div className="space-y-4">
         <Notice tone="success">{state.message}</Notice>
+        {state.error ? <ErrorPanel info={state.error} title="The reset email couldn't be sent" /> : null}
         {state.devLink ? <DevLinkNotice href={state.devLink} label={state.devLink} /> : null}
         <Link href={loginHref} className="text-sm font-medium text-[var(--brand)] underline">
           Back to sign in

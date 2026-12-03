@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { loadAdminContext } from "@/lib/admin";
 import { ErrorPanel } from "@/components/error-panel";
 import { AdminHeader } from "./admin-header";
+import { TestEmailForm } from "./test-email-form";
+import { emailConfigStatus } from "@/lib/email";
 
 /** Admin console. Only super admins get past the gate. */
 export default function AdminHome() {
@@ -56,8 +58,10 @@ async function AdminGate() {
       <AdminHeader email={ctx.user.email} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
         <h1 className="text-3xl font-bold text-sl-navy">Welcome, {ctx.user.firstName}</h1>
-        <p className="mt-3 text-slate-600">The admin tools below are coming next.</p>
-        <ul className="mt-8 space-y-2">
+        <EmailCard email={ctx.user.email} />
+
+        <h2 className="mt-10 text-lg font-semibold text-sl-navy">Coming next</h2>
+        <ul className="mt-3 space-y-2">
           {planned.map((p) => (
             <li key={p} className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-700">
               {p}
@@ -66,5 +70,32 @@ async function AdminGate() {
         </ul>
       </main>
     </>
+  );
+}
+
+function EmailCard({ email }: { email: string }) {
+  const cfg = emailConfigStatus();
+  const rows: [string, string][] = [
+    ["Provider", cfg.provider === "none" ? "Not configured" : cfg.provider.toUpperCase()],
+    ["EMAIL_FROM", cfg.EMAIL_FROM],
+    ["SES_REGION", cfg.SES_REGION],
+    ["SES_ACCESS_KEY_ID", cfg.SES_ACCESS_KEY_ID],
+    ["SES_SECRET_ACCESS_KEY", cfg.SES_SECRET_ACCESS_KEY],
+  ];
+  return (
+    <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 className="font-semibold text-slate-900">Email delivery</h2>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="font-mono text-slate-500">{k}</dt>
+            <dd className={v === "missing" || v === "Not configured" ? "font-medium text-red-600" : "text-slate-900"}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-5">
+        <TestEmailForm defaultTo={email} />
+      </div>
+    </section>
   );
 }

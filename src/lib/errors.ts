@@ -69,7 +69,29 @@ function pgCode(err: unknown): string | undefined {
   return undefined;
 }
 
+/** Amazon SES / AWS error name → plain-English fix. */
+function sesHint(name: string, message: string): string | undefined {
+  if (/not verified/i.test(message))
+    return "SES: an address isn't verified. In the SES sandbox BOTH the From address (EMAIL_FROM) and the recipient must be verified identities in the SAME region as SES_REGION. Request production access to send to anyone.";
+  if (name === "InvalidClientTokenId" || name === "UnrecognizedClientException")
+    return "SES: the access key ID isn't recognized. Check SES_ACCESS_KEY_ID in Vercel (no spaces) and that the key is Active in IAM.";
+  if (name === "SignatureDoesNotMatch")
+    return "SES: the secret key is wrong. Re-copy SES_SECRET_ACCESS_KEY from the IAM access key (it's only shown once; create a new key if needed).";
+  if (name === "AccessDeniedException" || name === "AccessDenied" || /not authorized to perform/i.test(message))
+    return "SES: the IAM user lacks permission. Attach a policy allowing ses:SendEmail (see README → Email).";
+  if (name === "AccountSuspendedException" || name === "SendingPausedException")
+    return "SES: sending is paused for this account/region. Check the SES Account dashboard.";
+  if (name === "MailFromDomainNotVerifiedException")
+    return "SES: the custom MAIL FROM domain isn't verified. Check Verified identities → your domain → MAIL FROM.";
+  if (/Region is missing|getaddrinfo.*amazonaws/i.test(message))
+    return "SES: region problem. SES_REGION must be a code like us-west-2, matching where your identities are verified.";
+  return undefined;
+}
+
 function hintFor(err: unknown, message: string): string | undefined {
+  const name = err instanceof Error ? err.name : "";
+  const ses = sesHint(name, message);
+  if (ses) return ses;
   const code = pgCode(err);
   if (code && PG_HINTS[code]) return `Postgres ${code}: ${PG_HINTS[code]}`;
   if (/DATABASE_URL is not set/.test(message))
@@ -110,7 +132,14 @@ export function reportError(
   const id = newErrorId();
   const e = err instanceof Error ? err : new Error(String(err));
   const isApp = err instanceof AppError;
-  const code = isApp ? err.code : pgCode(err) ? `DB_${pgCode(err)}` : "UNEXPECTED";
+  const isAws = typeof err === "object" && err !== null && "$metadata" in err;
+  const code = isApp
+    ? err.code
+    : pgCode(err)
+      ? `DB_${pgCode(err)}`
+      : isAws
+        ? `AWS_${e.name}`
+        : "UNEXPECTED";
   const userMessage = isApp
     ? err.userMessage
     : "Something went wrong on our side. Please try again in a moment.";
