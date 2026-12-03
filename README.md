@@ -31,7 +31,32 @@ append-only `events` log support reporting and future gamification. Every
 tenant table carries `cohort_id` so data can be filtered — and later locked
 down with Postgres row-level security — per cohort.
 
-## Getting started
+## Database setup (Neon SQL Editor — no local tools needed)
+
+1. Neon console → your project → **SQL Editor**.
+2. Paste and run `setup/01-schema.sql` (creates all tables; run once on an empty database).
+3. Paste and run `setup/02-seed.sql` (starter Excel skill map + `/c/demo` cohort; safe to re-run).
+4. Check `https://<your-app>/api/health` — with `ERROR_MODE=on` it lists missing tables and row counts.
+
+Later schema changes: `npm run db:push` from a machine with `DATABASE_URL` in `.env.local`
+(or a new SQL file in `setup/`).
+
+## Error handling & ERROR_MODE
+
+| `ERROR_MODE` | What users see | What you see |
+|---|---|---|
+| `on` | Yellow banner; error panels with code, message, **hint**, context, stack | `/api/health` shows env vars (set/missing — never values), DB latency, missing tables, row counts |
+| unset / `off` | Friendly message + short **Error ID** | Search the Error ID in Vercel → Logs for the full JSON log line |
+
+- `src/lib/errors.ts` — `AppError` (expected errors with a user message), `reportError()` (logs a structured
+  line with an ID and returns safe info), and plain-English hints for common Postgres/Neon failures.
+- Pages catch data errors and render `ErrorPanel` instead of crashing; server actions return errors in state
+  and keep the user's form input.
+- `app/error.tsx` / `global-error.tsx` catch anything unhandled; `instrumentation.ts` logs those with their digest.
+- Change `ERROR_MODE` in Vercel → Settings → Environment Variables, then **Redeploy**.
+- **Turn it off before real learners use the site.**
+
+## Getting started (local development)
 
 ```bash
 npm install

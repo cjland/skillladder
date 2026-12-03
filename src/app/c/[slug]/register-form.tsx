@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { register, type RegisterState } from "./actions";
+import { ErrorPanel } from "@/components/error-panel";
 
 const initialState: RegisterState = { ok: false };
 
@@ -41,6 +42,7 @@ export function RegisterForm({
 }) {
   const [state, formAction, pending] = useActionState(register, initialState);
   const e = state.errors ?? {};
+  const v = state.values ?? {};
 
   if (state.ok) {
     return (
@@ -55,15 +57,15 @@ export function RegisterForm({
       <input type="hidden" name="cohortSlug" value={cohortSlug} />
 
       <Field label="First name" name="firstName" error={e.firstName}>
-        <input id="firstName" name="firstName" autoComplete="given-name" className={inputClass} required />
+        <input id="firstName" name="firstName" defaultValue={v.firstName} autoComplete="given-name" className={inputClass} required />
       </Field>
       <Field label="Last name" name="lastName" error={e.lastName}>
-        <input id="lastName" name="lastName" autoComplete="family-name" className={inputClass} required />
+        <input id="lastName" name="lastName" defaultValue={v.lastName} autoComplete="family-name" className={inputClass} required />
       </Field>
 
       <div className="sm:col-span-2">
         <Field label="Email" name="email" error={e.email}>
-          <input id="email" name="email" type="email" autoComplete="email" className={inputClass} required />
+          <input id="email" name="email" defaultValue={v.email} type="email" autoComplete="email" className={inputClass} required />
         </Field>
       </div>
 
@@ -82,7 +84,7 @@ export function RegisterForm({
       </div>
 
       <Field label="Job function" name="jobFunctionId" error={e.jobFunctionId}>
-        <select id="jobFunctionId" name="jobFunctionId" className={inputClass} required defaultValue="">
+        <select id="jobFunctionId" name="jobFunctionId" className={inputClass} required defaultValue={v.jobFunctionId ?? ""}>
           <option value="" disabled>
             Choose one…
           </option>
@@ -94,7 +96,7 @@ export function RegisterForm({
         </select>
       </Field>
       <Field label="Job title" name="title" error={e.title}>
-        <input id="title" name="title" autoComplete="organization-title" className={inputClass} />
+        <input id="title" name="title" defaultValue={v.title} autoComplete="organization-title" className={inputClass} />
       </Field>
 
       <div className="sm:col-span-2">
@@ -107,6 +109,12 @@ export function RegisterForm({
         </label>
         {e.consent ? <p className="mt-1 text-sm text-red-600">{e.consent}</p> : null}
       </div>
+
+      {state.error ? (
+        <div className="sm:col-span-2">
+          <ErrorPanel info={state.error} title="We couldn't create your profile" />
+        </div>
+      ) : null}
 
       {state.message ? (
         <p className="sm:col-span-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="alert">

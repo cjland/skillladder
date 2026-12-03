@@ -4,102 +4,169 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { hashPassword } from "@/lib/password";
+import { AppError, reportError, type ErrorInfo } from "@/lib/errors";
+import { isValidSlug } from "@/lib/cohorts";
 
 export type RegisterState = {
   ok: boolean;
   message?: string;
   errors?: Partial<Record<string, string>>;
+  error?: ErrorInfo; // unexpected failure; includes debug details when ERROR_MODE is on
+  values?: Record<string, string>; // echo back so the form isn't wiped on error
 };
 
 const RegisterSchema = z.object({
-  cohortSlug: z.string().min(1),
-  firstName: z.string().trim().min(1, "Please enter your first name"),
-  lastName: z.string().trim().min(1, "Please enter your last name"),
-  email: z.string().trim().toLowerCase().email("Please enter a valid email"),
-  password: z.string().min(8, "Use at least 8 characters"),
+  cohortSlug: z.string().refine(isValidSlug, "Invalid program link"),
+  firstName: z.string().trim().min(1, "Please enter your first name").max(80, "Too long"),
+  lastName: z.string().trim().min(1, "Please enter your last name").max(80, "Too long"),
+  email: z.string().trim().toLowerCase().max(254).email("Please enter a valid email"),
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters")
+    .max(200, "That password is too long"),
   jobFunctionId: z.string().uuid("Please choose your job function"),
-  title: z.string().trim().max(120).optional(),
+  title: z.string().trim().max(120, "Keep this under 120 characters").optional(),
   consent: z.literal("on", { message: "Please confirm you've read this" }),
 });
 
+function echo(formData: FormData): Record<string, string> {
+  const keep = ["firstName", "lastName", "email", "jobFunctionId", "title"];
+  const out: Record<string, string> = {};
+  for (const k of keep) {
+    const v = formData.get(k);
+    if (typeof v === "string") out[k] = v;
+  }
+  return out;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  let e: unknown = err;
+  for (let i = 0; i < 4 && e && typeof e === "object"; i++) {
+    if ((e as { code?: unknown }).code === "23505") return true;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 export async function register(_prev: RegisterState, formData: FormData): Promise<RegisterState> {
+  const values = echo(formData);
+
   const parsed = RegisterSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     const errors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {
-      const key = String(issue.path[0]);
+      const key = String(issue.path[0] ?? "form");
       errors[key] ??= issue.message;
     }
-    return { ok: false, errors };
+    return { ok: false, errors, values };
   }
   const input = parsed.data;
-  const db = getDb();
 
-  const [cohort] = await db
-    .select()
-    .from(schema.cohorts)
-    .where(eq(schema.cohorts.slug, input.cohortSlug))
-    .limit(1);
-  if (!cohort || !(cohort.status === "registration" || cohort.status === "active")) {
-    return { ok: false, message: "Registration for this program isn't open." };
-  }
+  try {
+    const db = getDb();
 
-  // Job function must belong to this cohort (keeps cohorts siloed).
-  const [jf] = await db
-    .select()
-    .from(schema.jobFunctions)
-    .where(
-      and(
-        eq(schema.jobFunctions.id, input.jobFunctionId),
-        eq(schema.jobFunctions.cohortId, cohort.id),
-      ),
-    )
-    .limit(1);
-  if (!jf) return { ok: false, errors: { jobFunctionId: "Please choose your job function" } };
+    const [cohort] = await db
+      .select()
+      .from(schema.cohorts)
+      .where(eq(schema.cohorts.slug, input.cohortSlug))
+      .limit(1);
+    if (!cohort) {
+      throw new AppError("COHORT_NOT_FOUND", "We couldn't find this program. Please check your link.", {
+        details: { cohortSlug: input.cohortSlug },
+      });
+    }
+    if (!(cohort.status === "registration" || cohort.status === "active")) {
+      return { ok: false, message: "Registration for this program isn't open.", values };
+    }
 
-  const [existing] = await db
-    .select()
-    .from(schema.users)
-    .where(eq(schema.users.email, input.email))
-    .limit(1);
-  if (existing) {
-    // Don't reveal more than needed; sign-in flow will handle joining new cohorts.
+    // Job function must belong to this cohort (keeps cohorts siloed).
+    const [jf] = await db
+      .select()
+      .from(schema.jobFunctions)
+      .where(
+        and(
+          eq(schema.jobFunctions.id, input.jobFunctionId),
+          eq(schema.jobFunctions.cohortId, cohort.id),
+        ),
+      )
+      .limit(1);
+    if (!jf) return { ok: false, errors: { jobFunctionId: "Please choose your job function" }, values };
+
+    const [existing] = await db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.email, input.email))
+      .limit(1);
+    if (existing) {
+      return {
+        ok: false,
+        errors: { email: "An account with this email already exists. Please sign in instead." },
+        values,
+      };
+    }
+
+    let userId: string;
+    try {
+      const [user] = await db
+        .insert(schema.users)
+        .values({
+          email: input.email,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          passwordHash: await hashPassword(input.password),
+        })
+        .returning({ id: schema.users.id });
+      userId = user.id;
+    } catch (err) {
+      // Two submissions at once with the same email.
+      if (isUniqueViolation(err)) {
+        return {
+          ok: false,
+          errors: { email: "An account with this email already exists. Please sign in instead." },
+          values,
+        };
+      }
+      throw err;
+    }
+
+    // The neon-http driver has no multi-statement transactions; if this
+    // insert fails, remove the user we just created so they can retry cleanly.
+    let enrollmentId: string;
+    try {
+      const [enrollment] = await db
+        .insert(schema.enrollments)
+        .values({
+          userId,
+          cohortId: cohort.id,
+          jobFunctionId: jf.id,
+          title: input.title || null,
+          consentAt: new Date(),
+        })
+        .returning({ id: schema.enrollments.id });
+      enrollmentId = enrollment.id;
+    } catch (err) {
+      await db.delete(schema.users).where(eq(schema.users.id, userId)).catch(() => {});
+      throw new AppError("ENROLLMENT_FAILED", "We couldn't finish setting up your profile. Please try again.", {
+        cause: err,
+        details: { cohortId: cohort.id },
+      });
+    }
+
+    // Activity log is non-critical: log failures but don't fail registration.
+    await db
+      .insert(schema.events)
+      .values({ cohortId: cohort.id, enrollmentId, type: "registered" })
+      .catch((err) => reportError("register-event-log", err, { enrollmentId }));
+
     return {
-      ok: false,
-      message:
-        "An account with this email already exists. Please sign in instead (or reset your password).",
+      ok: true,
+      message: `Thanks, ${input.firstName}! Your profile is set up. Next step: a short skills check.`,
     };
+  } catch (err) {
+    const info = reportError("register-action", err, {
+      cohortSlug: input.cohortSlug,
+      email: input.email.replace(/^(.).*(@.*)$/, "$1***$2"), // masked
+    });
+    return { ok: false, error: info, values };
   }
-
-  const [user] = await db
-    .insert(schema.users)
-    .values({
-      email: input.email,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      passwordHash: await hashPassword(input.password),
-    })
-    .returning({ id: schema.users.id });
-
-  const [enrollment] = await db
-    .insert(schema.enrollments)
-    .values({
-      userId: user.id,
-      cohortId: cohort.id,
-      jobFunctionId: jf.id,
-      title: input.title || null,
-      consentAt: new Date(),
-    })
-    .returning({ id: schema.enrollments.id });
-
-  await db.insert(schema.events).values({
-    cohortId: cohort.id,
-    enrollmentId: enrollment.id,
-    type: "registered",
-  });
-
-  return {
-    ok: true,
-    message: `Thanks, ${input.firstName}! Your profile is set up. Next step: a short skills check.`,
-  };
 }

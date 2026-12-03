@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getCohortBySlug } from "@/lib/cohorts";
+import { getCohortBySlug, safeColor, safeUrl } from "@/lib/cohorts";
+import { reportError } from "@/lib/errors";
+import { ErrorPanel } from "@/components/error-panel";
 import { RegisterForm } from "./register-form";
 
 export default function CohortPage({ params }: PageProps<"/c/[slug]">) {
@@ -13,11 +15,23 @@ export default function CohortPage({ params }: PageProps<"/c/[slug]">) {
 
 async function CohortLanding({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const data = await getCohortBySlug(slug);
+
+  let data: Awaited<ReturnType<typeof getCohortBySlug>>;
+  try {
+    data = await getCohortBySlug(slug);
+  } catch (err) {
+    const info = reportError("cohort-page", err, { slug });
+    return (
+      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
+        <ErrorPanel info={info} title="We couldn't load this program" />
+      </main>
+    );
+  }
   if (!data) notFound();
 
   const { cohort, org, jobFunctions } = data;
-  const primary = org.primaryColor ?? "#1d4ed8";
+  const primary = safeColor(org.primaryColor, "#1d4ed8");
+  const logoUrl = safeUrl(org.logoUrl);
   const open = cohort.status === "registration" || cohort.status === "active";
 
   return (
@@ -27,9 +41,9 @@ async function CohortLanding({ params }: { params: Promise<{ slug: string }> }) 
     >
       <header className="bg-[var(--brand)] text-white">
         <div className="mx-auto flex max-w-3xl items-center gap-4 px-6 py-5">
-          {org.logoUrl ? (
+          {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={org.logoUrl} alt="" className="h-10 w-auto rounded bg-white p-1" />
+            <img src={logoUrl} alt="" className="h-10 w-auto rounded bg-white p-1" />
           ) : null}
           <div>
             <p className="text-sm opacity-80">{org.name}</p>

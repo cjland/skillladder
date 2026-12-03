@@ -26,8 +26,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 const id = () => uuid("id").primaryKey().defaultRandom();
-const createdAt = () =>
-  timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const createdAt = (name = "created_at") =>
+  timestamp(name, { withTimezone: true }).notNull().defaultNow();
 
 /* ------------------------------------------------------------------ */
 /* Enums                                                               */
@@ -319,7 +319,7 @@ export const attendance = pgTable(
     cohortId: uuid("cohort_id")
       .notNull()
       .references(() => cohorts.id, { onDelete: "cascade" }),
-    checkedInAt: createdAt(),
+    checkedInAt: createdAt("checked_in_at"),
   },
   (t) => [primaryKey({ columns: [t.sessionId, t.enrollmentId] })],
 );
@@ -337,7 +337,7 @@ export const attempts = pgTable(
       .references(() => enrollments.id, { onDelete: "cascade" }),
     kind: attemptKind("kind").notNull(),
     sessionId: uuid("session_id").references(() => classSessions.id),
-    startedAt: createdAt(),
+    startedAt: createdAt("started_at"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
   (t) => [index("attempts_enrollment").on(t.enrollmentId)],
@@ -359,7 +359,7 @@ export const responses = pgTable(
     ratingValue: integer("rating_value"), // 1–5 for self_rating
     textValue: text("text_value"),
     isCorrect: boolean("is_correct"),
-    answeredAt: createdAt(),
+    answeredAt: createdAt("answered_at"),
   },
   (t) => [uniqueIndex("responses_attempt_question").on(t.attemptId, t.questionId)],
 );
