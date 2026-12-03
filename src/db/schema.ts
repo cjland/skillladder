@@ -1,0 +1,405 @@
+/**
+ * SkillLadder database schema.
+ *
+ * Two halves:
+ *  1. CONTENT (global, reusable): subjects → levels / topics → skills,
+ *     plus questions and resources tagged to skills. Nothing here is
+ *     Excel-specific, so a new subject (Claude, Teams, ...) is just data.
+ *  2. TENANCY (siloed): organizations → cohorts → enrollments, groups,
+ *     sessions, assessment attempts, feedback and events. Every tenant
+ *     row carries cohort_id so data can be filtered (and later locked
+ *     down with Postgres row-level security) per cohort.
+ */
+import {
+  pgTable,
+  pgEnum,
+  uuid,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  date,
+  jsonb,
+  primaryKey,
+  uniqueIndex,
+  index,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+/* ------------------------------------------------------------------ */
+/* Enums                                                               */
+/* ------------------------------------------------------------------ */
+
+export const platformRole = pgEnum("platform_role", ["super_admin", "user"]);
+export const enrollmentRole = pgEnum("enrollment_role", [
+  "learner",
+  "instructor",
+  "org_admin",
+]);
+export const questionKind = pgEnum("question_kind", [
+  "self_rating", // 1–5 confidence scale
+  "multiple_choice", // knowledge check, one correct option
+  "practical", // do a task in a workbook, enter the result
+  "free_text", // open answer, not scored
+]);
+export const questionUse = pgEnum("question_use", [
+  "assessment", // placement + pre/post comparison
+  "post_class", // QR survey after a session
+  "both",
+]);
+export const attemptKind = pgEnum("attempt_kind", [
+  "pre", // placement assessment
+  "session", // after a class (QR)
+  "post", // end of program
+  "followup", // 30–60 days later
+]);
+export const resourceKind = pgEnum("resource_kind", [
+  "video",
+  "article",
+  "file",
+  "course",
+]);
+export const cohortStatus = pgEnum("cohort_status", [
+  "draft",
+  "registration",
+  "active",
+  "closed",
+]);
+
+/* ------------------------------------------------------------------ */
+/* CONTENT (global)                                                    */
+/* ------------------------------------------------------------------ */
+
+export const subjects = pgTable("subjects", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(), // "Microsoft Excel", "Claude"
+  description: text("description"),
+  createdAt: createdAt(),
+});
+
+export const levels = pgTable(
+  "levels",
+  {
+    id: id(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(), // Beginner / Intermediate / Advanced
+    rank: integer("rank").notNull(), // 1, 2, 3 ...
+  },
+  (t) => [uniqueIndex("levels_subject_rank").on(t.subjectId, t.rank)],
+);
+
+export const topics = pgTable("topics", {
+  id: id(),
+  subjectId: uuid("subject_id")
+    .notNull()
+    .references(() => subjects.id, { onDelete: "cascade" }),
+  name: text("name").notNull(), // "Formatting", "Formulas", "Lookups"
+  sort: integer("sort").notNull().default(0),
+});
+
+export const skills = pgTable(
+  "skills",
+  {
+    id: id(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    levelId: uuid("level_id")
+      .notNull()
+      .references(() => levels.id),
+    code: text("code").notNull(), // stable key, e.g. "excel.format.bold"
+    name: text("name").notNull(),
+    description: text("description"),
+    sort: integer("sort").notNull().default(0),
+  },
+  (t) => [uniqueIndex("skills_subject_code").on(t.subjectId, t.code)],
+);
+
+export const questions = pgTable(
+  "questions",
+  {
+    id: id(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id").references(() => skills.id, {
+      onDelete: "set null",
+    }),
+    kind: questionKind("kind").notNull(),
+    use: questionUse("use").notNull().default("assessment"),
+    prompt: text("prompt").notNull(),
+    imageUrl: text("image_url"),
+    // For practical questions: the expected answer to compare against.
+    expectedAnswer: text("expected_answer"),
+    // Editing a question creates a new version; old answers keep pointing
+    // at the version they answered.
+    version: integer("version").notNull().default(1),
+    active: boolean("active").notNull().default(true),
+    sort: integer("sort").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("questions_skill").on(t.skillId)],
+);
+
+export const questionOptions = pgTable("question_options", {
+  id: id(),
+  questionId: uuid("question_id")
+    .notNull()
+    .references(() => questions.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  isCorrect: boolean("is_correct").notNull().default(false),
+  sort: integer("sort").notNull().default(0),
+});
+
+export const resources = pgTable("resources", {
+  id: id(),
+  skillId: uuid("skill_id")
+    .notNull()
+    .references(() => skills.id, { onDelete: "cascade" }),
+  kind: resourceKind("kind").notNull().default("video"),
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  minutes: integer("minutes"),
+  sort: integer("sort").notNull().default(0),
+});
+
+/* ------------------------------------------------------------------ */
+/* TENANCY (siloed per organization / cohort)                          */
+/* ------------------------------------------------------------------ */
+
+export const organizations = pgTable("organizations", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  logoUrl: text("logo_url"),
+  primaryColor: text("primary_color").default("#1d4ed8"),
+  accentColor: text("accent_color").default("#f59e0b"),
+  createdAt: createdAt(),
+});
+
+export const cohorts = pgTable("cohorts", {
+  id: id(),
+  orgId: uuid("org_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  subjectId: uuid("subject_id")
+    .notNull()
+    .references(() => subjects.id),
+  // Public URL: /c/{slug}
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(), // "Excel Training – Spring 2027"
+  status: cohortStatus("status").notNull().default("draft"),
+  welcomeMessage: text("welcome_message"),
+  // Text shown at registration about who can see results.
+  visibilityNotice: text("visibility_notice"),
+  startsOn: date("starts_on"),
+  endsOn: date("ends_on"),
+  createdAt: createdAt(),
+});
+
+/** Functional areas a learner picks at registration (configurable per cohort). */
+export const jobFunctions = pgTable("job_functions", {
+  id: id(),
+  cohortId: uuid("cohort_id")
+    .notNull()
+    .references(() => cohorts.id, { onDelete: "cascade" }),
+  name: text("name").notNull(), // "Finance / Grants", "Programs", ...
+  sort: integer("sort").notNull().default(0),
+});
+
+/** One login per person; history follows them across cohorts. */
+export const users = pgTable("users", {
+  id: id(),
+  email: text("email").notNull().unique(), // stored lower-cased
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  passwordHash: text("password_hash"),
+  platformRole: platformRole("platform_role").notNull().default("user"),
+  createdAt: createdAt(),
+});
+
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: id(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});
+
+export const classGroups = pgTable("class_groups", {
+  id: id(),
+  cohortId: uuid("cohort_id")
+    .notNull()
+    .references(() => cohorts.id, { onDelete: "cascade" }),
+  name: text("name").notNull(), // "Finance – Beginner"
+  levelId: uuid("level_id").references(() => levels.id),
+  jobFunctionId: uuid("job_function_id").references(() => jobFunctions.id),
+  capacity: integer("capacity").default(15),
+});
+
+/** A person's membership in one cohort, with their profile for that cohort. */
+export const enrollments = pgTable(
+  "enrollments",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cohortId: uuid("cohort_id")
+      .notNull()
+      .references(() => cohorts.id, { onDelete: "cascade" }),
+    role: enrollmentRole("role").notNull().default("learner"),
+    jobFunctionId: uuid("job_function_id").references(() => jobFunctions.id),
+    title: text("title"),
+    // Placement: suggested by the assessment, can be overridden by admin.
+    suggestedLevelId: uuid("suggested_level_id").references(() => levels.id),
+    placedLevelId: uuid("placed_level_id").references(() => levels.id),
+    groupId: uuid("group_id").references(() => classGroups.id, {
+      onDelete: "set null",
+    }),
+    // Learner acknowledged that the org admin can see their results.
+    consentAt: timestamp("consent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("enrollments_user_cohort").on(t.userId, t.cohortId),
+    index("enrollments_cohort").on(t.cohortId),
+  ],
+);
+
+export const classSessions = pgTable("class_sessions", {
+  id: id(),
+  cohortId: uuid("cohort_id")
+    .notNull()
+    .references(() => cohorts.id, { onDelete: "cascade" }),
+  groupId: uuid("group_id")
+    .notNull()
+    .references(() => classGroups.id, { onDelete: "cascade" }),
+  number: integer("number").notNull(), // 1, 2, 3
+  title: text("title"),
+  startsAt: timestamp("starts_at", { withTimezone: true }),
+  // Random token encoded in the post-class QR code.
+  qrToken: text("qr_token").notNull().unique(),
+});
+
+/** Which skills a session covered — drives the post-class survey. */
+export const sessionSkills = pgTable(
+  "session_skills",
+  {
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => classSessions.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.skillId] })],
+);
+
+export const attendance = pgTable(
+  "attendance",
+  {
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => classSessions.id, { onDelete: "cascade" }),
+    enrollmentId: uuid("enrollment_id")
+      .notNull()
+      .references(() => enrollments.id, { onDelete: "cascade" }),
+    cohortId: uuid("cohort_id")
+      .notNull()
+      .references(() => cohorts.id, { onDelete: "cascade" }),
+    checkedInAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.enrollmentId] })],
+);
+
+/** One sitting of an assessment or survey. */
+export const attempts = pgTable(
+  "attempts",
+  {
+    id: id(),
+    cohortId: uuid("cohort_id")
+      .notNull()
+      .references(() => cohorts.id, { onDelete: "cascade" }),
+    enrollmentId: uuid("enrollment_id")
+      .notNull()
+      .references(() => enrollments.id, { onDelete: "cascade" }),
+    kind: attemptKind("kind").notNull(),
+    sessionId: uuid("session_id").references(() => classSessions.id),
+    startedAt: createdAt(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [index("attempts_enrollment").on(t.enrollmentId)],
+);
+
+export const responses = pgTable(
+  "responses",
+  {
+    id: id(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attempts.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id),
+    // Copied from the question so skill reports don't need extra joins.
+    skillId: uuid("skill_id").references(() => skills.id),
+    optionId: uuid("option_id").references(() => questionOptions.id),
+    ratingValue: integer("rating_value"), // 1–5 for self_rating
+    textValue: text("text_value"),
+    isCorrect: boolean("is_correct"),
+    answeredAt: createdAt(),
+  },
+  (t) => [uniqueIndex("responses_attempt_question").on(t.attemptId, t.questionId)],
+);
+
+/** Post-class feedback. enrollment_id is null when submitted anonymously. */
+export const feedback = pgTable("feedback", {
+  id: id(),
+  cohortId: uuid("cohort_id")
+    .notNull()
+    .references(() => cohorts.id, { onDelete: "cascade" }),
+  sessionId: uuid("session_id")
+    .notNull()
+    .references(() => classSessions.id, { onDelete: "cascade" }),
+  enrollmentId: uuid("enrollment_id").references(() => enrollments.id, {
+    onDelete: "set null",
+  }),
+  rating: integer("rating"), // 1–5 overall
+  comment: text("comment"),
+  nextClassRequest: text("next_class_request"),
+  createdAt: createdAt(),
+});
+
+/**
+ * Append-only activity log. Feeds progress timelines now and
+ * gamification (badges, streaks, leaderboards) later.
+ */
+export const events = pgTable(
+  "events",
+  {
+    id: id(),
+    cohortId: uuid("cohort_id")
+      .notNull()
+      .references(() => cohorts.id, { onDelete: "cascade" }),
+    enrollmentId: uuid("enrollment_id").references(() => enrollments.id, {
+      onDelete: "cascade",
+    }),
+    type: text("type").notNull(), // "registered", "assessment_completed", "resource_opened" ...
+    skillId: uuid("skill_id").references(() => skills.id),
+    data: jsonb("data"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("events_cohort_type").on(t.cohortId, t.type)],
+);
