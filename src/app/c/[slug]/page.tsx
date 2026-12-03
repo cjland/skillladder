@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getCohortBySlug, safeColor, safeUrl } from "@/lib/cohorts";
 import { reportError } from "@/lib/errors";
@@ -30,7 +31,7 @@ async function CohortLanding({ params }: { params: Promise<{ slug: string }> }) 
   if (!data) notFound();
 
   const { cohort, org, jobFunctions } = data;
-  const primary = safeColor(org.primaryColor, "#1d4ed8");
+  const primary = safeColor(org.primaryColor, "#0267ba");
   const logoUrl = safeUrl(org.logoUrl);
   const open = cohort.status === "registration" || cohort.status === "active";
 
@@ -74,6 +75,17 @@ async function CohortLanding({ params }: { params: Promise<{ slug: string }> }) 
           </p>
         )}
       </main>
+
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-center gap-2 px-6 py-4 text-xs text-slate-500">
+          <span>Powered by</span>
+          <Image src="/logo-mark.png" alt="" width={36} height={20} />
+          <span className="font-semibold">
+            <span className="text-sl-navy">Skill</span>
+            <span className="text-sl-blue">Ladder</span>
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }

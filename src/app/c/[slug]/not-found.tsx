@@ -9,7 +9,7 @@ export default function CohortNotFound() {
           Please double-check the link your organization sent you, or ask your program coordinator
           for the correct one.
         </p>
-        <Link href="/" className="mt-6 inline-block text-blue-700 underline">
+        <Link href="/" className="mt-6 inline-block text-sl-blue underline">
           Back to SkillLadder
         </Link>
       </div>
