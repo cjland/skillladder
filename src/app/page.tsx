@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { DevLinks } from "@/components/dev-links";
 
 export default function Home() {
   return (
@@ -22,6 +23,7 @@ export default function Home() {
             link to sign up or sign in. If you can&apos;t find it, ask your program coordinator.
           </p>
         </div>
+        <DevLinks />
       </div>
     </main>
   );

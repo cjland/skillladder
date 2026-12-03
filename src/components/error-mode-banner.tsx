@@ -9,6 +9,10 @@ async function Banner() {
   return (
     <div className="bg-amber-400 px-4 py-1.5 text-center text-sm font-medium text-amber-950">
       ERROR_MODE is ON — detailed errors are visible.{" "}
+      <Link href="/#dev" className="underline">
+        Developer links
+      </Link>{" "}
+      ·{" "}
       <Link href="/api/health" className="underline">
         Health check
       </Link>

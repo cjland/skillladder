@@ -53,6 +53,8 @@ Later schema changes: `npm run db:push` from a machine with `DATABASE_URL` in `.
 - Pages catch data errors and render `ErrorPanel` instead of crashing; server actions return errors in state
   and keep the user's form input.
 - `app/error.tsx` / `global-error.tsx` catch anything unhandled; `instrumentation.ts` logs those with their digest.
+- Home page shows a **Developer links** panel (health check, admin, every cohort URL from the database);
+  add new routes to `STATIC_LINKS` in `src/components/dev-links.tsx` as they are built.
 - Change `ERROR_MODE` in Vercel → Settings → Environment Variables, then **Redeploy**.
 - **Turn it off before real learners use the site.**
 
