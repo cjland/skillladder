@@ -1,5 +1,6 @@
--- SkillLadder: create all tables (step 1 of 2).
+-- SkillLadder: create all tables (fresh install, step 1 of 2).
 -- Paste into the Neon SQL Editor and click Run. Run once, on an empty database.
+-- Already ran an older 01? Run 03-auth.sql instead of this file.
 -- Wrapped in a transaction: if anything fails, nothing is created.
 -- Generated from src/db/schema.ts by drizzle-kit.
 
@@ -28,6 +29,15 @@ CREATE TABLE "attendance" (
 	"cohort_id" uuid NOT NULL,
 	"checked_in_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "attendance_session_id_enrollment_id_pk" PRIMARY KEY("session_id","enrollment_id")
+);
+
+CREATE TABLE "auth_attempts" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"kind" text NOT NULL,
+	"email" text NOT NULL,
+	"ip" text,
+	"success" boolean NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE "class_groups" (
@@ -131,6 +141,8 @@ CREATE TABLE "password_reset_tokens" (
 	"token_hash" text NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"used_at" timestamp with time zone,
+	"cohort_slug" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "password_reset_tokens_token_hash_unique" UNIQUE("token_hash")
 );
 
@@ -212,6 +224,16 @@ CREATE TABLE "topics" (
 	"sort" integer DEFAULT 0 NOT NULL
 );
 
+CREATE TABLE "user_sessions" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"token_hash" text NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"user_agent" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "user_sessions_token_hash_unique" UNIQUE("token_hash")
+);
+
 CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"email" text NOT NULL,
@@ -265,7 +287,10 @@ ALTER TABLE "skills" ADD CONSTRAINT "skills_subject_id_subjects_id_fk" FOREIGN K
 ALTER TABLE "skills" ADD CONSTRAINT "skills_topic_id_topics_id_fk" FOREIGN KEY ("topic_id") REFERENCES "public"."topics"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "skills" ADD CONSTRAINT "skills_level_id_levels_id_fk" FOREIGN KEY ("level_id") REFERENCES "public"."levels"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "topics" ADD CONSTRAINT "topics_subject_id_subjects_id_fk" FOREIGN KEY ("subject_id") REFERENCES "public"."subjects"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "user_sessions" ADD CONSTRAINT "user_sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
 CREATE INDEX "attempts_enrollment" ON "attempts" USING btree ("enrollment_id");
+CREATE INDEX "auth_attempts_email_time" ON "auth_attempts" USING btree ("email","created_at");
+CREATE INDEX "auth_attempts_ip_time" ON "auth_attempts" USING btree ("ip","created_at");
 CREATE UNIQUE INDEX "enrollments_user_cohort" ON "enrollments" USING btree ("user_id","cohort_id");
 CREATE INDEX "enrollments_cohort" ON "enrollments" USING btree ("cohort_id");
 CREATE INDEX "events_cohort_type" ON "events" USING btree ("cohort_id","type");
@@ -273,4 +298,5 @@ CREATE UNIQUE INDEX "levels_subject_rank" ON "levels" USING btree ("subject_id",
 CREATE INDEX "questions_skill" ON "questions" USING btree ("skill_id");
 CREATE UNIQUE INDEX "responses_attempt_question" ON "responses" USING btree ("attempt_id","question_id");
 CREATE UNIQUE INDEX "skills_subject_code" ON "skills" USING btree ("subject_id","code");
+CREATE INDEX "user_sessions_user" ON "user_sessions" USING btree ("user_id");
 COMMIT;

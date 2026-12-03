@@ -235,7 +235,43 @@ export const passwordResetTokens = pgTable("password_reset_tokens", {
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
+  // Cohort the request came from, so the reset page keeps that branding.
+  cohortSlug: text("cohort_slug"),
+  createdAt: createdAt(),
 });
+
+/** Signed-in sessions. The browser holds a random token; only its SHA-256 hash is stored. */
+export const userSessions = pgTable(
+  "user_sessions",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    userAgent: text("user_agent"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("user_sessions_user").on(t.userId)],
+);
+
+/** Sign-in and reset attempts, for rate limiting and audit. */
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    id: id(),
+    kind: text("kind").notNull(), // "login" | "reset_request"
+    email: text("email").notNull(),
+    ip: text("ip"),
+    success: boolean("success").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("auth_attempts_email_time").on(t.email, t.createdAt),
+    index("auth_attempts_ip_time").on(t.ip, t.createdAt),
+  ],
+);
 
 export const classGroups = pgTable("class_groups", {
   id: id(),

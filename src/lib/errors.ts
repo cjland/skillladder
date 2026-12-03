@@ -10,6 +10,7 @@
  */
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { unstable_rethrow } from "next/navigation";
 
 export function isErrorMode(): boolean {
   const v = (process.env.ERROR_MODE ?? "").trim().toLowerCase();
@@ -102,6 +103,10 @@ export function reportError(
   err: unknown,
   context?: Record<string, unknown>,
 ): ErrorInfo {
+  // Next.js uses thrown values for redirect(), notFound() and to pause
+  // rendering at build time. Those aren't errors: hand them back to Next.
+  unstable_rethrow(err);
+
   const id = newErrorId();
   const e = err instanceof Error ? err : new Error(String(err));
   const isApp = err instanceof AppError;

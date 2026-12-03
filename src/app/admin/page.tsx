@@ -1,11 +1,48 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { loadAdminContext } from "@/lib/admin";
+import { ErrorPanel } from "@/components/error-panel";
+import { AdminHeader } from "./admin-header";
 
-/**
- * Admin console placeholder.
- * Deliberately shows no data until sign-in and role checks exist —
- * this route must be protected before it lists any organizations or learners.
- */
+/** Admin console. Only super admins get past the gate. */
 export default function AdminHome() {
+  return (
+    <div className="flex flex-1 flex-col bg-slate-50" style={{ "--brand": "#0267ba" } as React.CSSProperties}>
+      <Suspense fallback={<AdminHeader />}>
+        <AdminGate />
+      </Suspense>
+    </div>
+  );
+}
+
+async function AdminGate() {
+  const ctx = await loadAdminContext("admin-home");
+  if (ctx.kind === "signed_out") redirect("/admin/login");
+
+  if (ctx.kind === "error") {
+    return (
+      <>
+        <AdminHeader />
+        <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
+          <ErrorPanel info={ctx.info} title="We couldn't check your access" />
+        </main>
+      </>
+    );
+  }
+  if (ctx.kind === "forbidden") {
+    return (
+      <>
+        <AdminHeader email={ctx.user.email} />
+        <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
+          <h1 className="text-2xl font-bold text-sl-navy">No admin access</h1>
+          <p className="mt-3 text-slate-600">
+            You&apos;re signed in as {ctx.user.email}, but this account isn&apos;t an administrator.
+          </p>
+        </main>
+      </>
+    );
+  }
+
   const planned = [
     "Organizations: create, branding (logo, colors)",
     "Cohorts: subject, public link, job functions, status",
@@ -15,24 +52,11 @@ export default function AdminHome() {
     "Reports: pre/post progress, attendance, satisfaction, grant export",
   ];
   return (
-    <div className="flex flex-1 flex-col bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-6 py-3">
-          <Image src="/logo-mark.png" alt="" width={48} height={26} />
-          <span className="text-lg font-bold">
-            <span className="text-sl-navy">Skill</span>
-            <span className="text-sl-blue">Ladder</span>
-          </span>
-          <span className="ml-2 rounded bg-sl-navy px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-white">
-            Admin
-          </span>
-        </div>
-      </header>
+    <>
+      <AdminHeader email={ctx.user.email} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-        <h1 className="text-3xl font-bold text-sl-navy">Admin console</h1>
-        <p className="mt-3 text-slate-600">
-          Coming next. Sign-in and admin roles will be added before this page shows any data.
-        </p>
+        <h1 className="text-3xl font-bold text-sl-navy">Welcome, {ctx.user.firstName}</h1>
+        <p className="mt-3 text-slate-600">The admin tools below are coming next.</p>
         <ul className="mt-8 space-y-2">
           {planned.map((p) => (
             <li key={p} className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-700">
@@ -41,6 +65,6 @@ export default function AdminHome() {
           ))}
         </ul>
       </main>
-    </div>
+    </>
   );
 }

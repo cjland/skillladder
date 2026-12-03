@@ -1,5 +1,6 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { cache } from "react";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { AppError } from "@/lib/errors";
 
@@ -29,8 +30,9 @@ export function isValidSlug(slug: string): boolean {
 /**
  * Load a cohort with its organization branding and job functions by public slug.
  * Returns null when no cohort matches (caller shows 404).
+ * Wrapped in React cache() so the layout and page share one lookup per request.
  */
-export async function getCohortBySlug(slug: string) {
+export const getCohortBySlug = cache(async function getCohortBySlug(slug: string) {
   if (!isValidSlug(slug)) return null;
   const db = getDb();
 
@@ -58,4 +60,43 @@ export async function getCohortBySlug(slug: string) {
   }
 
   return { ...rows[0], jobFunctions };
+});
+
+export type CohortData = NonNullable<Awaited<ReturnType<typeof getCohortBySlug>>>;
+
+export function isCohortOpen(status: string): boolean {
+  return status === "registration" || status === "active";
+}
+
+/** A user's enrollment in a cohort, with display names for related rows. */
+export async function getEnrollment(userId: string, cohortId: string) {
+  const db = getDb();
+  const rows = await db
+    .select({
+      enrollment: schema.enrollments,
+      jobFunction: schema.jobFunctions.name,
+    })
+    .from(schema.enrollments)
+    .leftJoin(schema.jobFunctions, eq(schema.enrollments.jobFunctionId, schema.jobFunctions.id))
+    .where(and(eq(schema.enrollments.userId, userId), eq(schema.enrollments.cohortId, cohortId)))
+    .limit(1);
+  if (!rows.length) return null;
+  const e = rows[0].enrollment;
+
+  const levelName = async (levelId: string | null) => {
+    if (!levelId) return null;
+    const [l] = await db.select({ name: schema.levels.name }).from(schema.levels).where(eq(schema.levels.id, levelId));
+    return l?.name ?? null;
+  };
+  const groupName = e.groupId
+    ? (await db.select({ name: schema.classGroups.name }).from(schema.classGroups).where(eq(schema.classGroups.id, e.groupId)))[0]?.name ?? null
+    : null;
+
+  return {
+    ...e,
+    jobFunctionName: rows[0].jobFunction,
+    suggestedLevelName: await levelName(e.suggestedLevelId),
+    placedLevelName: await levelName(e.placedLevelId),
+    groupName,
+  };
 }

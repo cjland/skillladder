@@ -1,35 +1,12 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { register, type RegisterState } from "./actions";
 import { ErrorPanel } from "@/components/error-panel";
+import { Field, Notice, buttonClass, inputClass } from "@/components/form";
 
 const initialState: RegisterState = { ok: false };
-
-const inputClass =
-  "mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/30";
-
-function Field({
-  label,
-  name,
-  error,
-  children,
-}: {
-  label: string;
-  name: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={name} className="block text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      {children}
-      {error ? <p className="mt-1 text-sm text-red-600">{error}</p> : null}
-    </div>
-  );
-}
 
 export function RegisterForm({
   cohortSlug,
@@ -43,14 +20,7 @@ export function RegisterForm({
   const [state, formAction, pending] = useActionState(register, initialState);
   const e = state.errors ?? {};
   const v = state.values ?? {};
-
-  if (state.ok) {
-    return (
-      <div className="rounded-lg bg-green-50 p-4 text-green-800" role="status">
-        {state.message}
-      </div>
-    );
-  }
+  const accountExists = Boolean(e.email?.includes("already exists"));
 
   return (
     <form action={formAction} className="grid gap-5 sm:grid-cols-2">
@@ -67,19 +37,23 @@ export function RegisterForm({
         <Field label="Email" name="email" error={e.email}>
           <input id="email" name="email" defaultValue={v.email} type="email" autoComplete="email" className={inputClass} required />
         </Field>
+        {accountExists ? (
+          <p className="mt-1 text-sm">
+            <Link href={`/c/${cohortSlug}/login`} className="font-medium text-[var(--brand)] underline">
+              Sign in
+            </Link>{" "}
+            or{" "}
+            <Link href={`/c/${cohortSlug}/forgot`} className="font-medium text-[var(--brand)] underline">
+              reset your password
+            </Link>
+            .
+          </p>
+        ) : null}
       </div>
 
       <div className="sm:col-span-2">
         <Field label="Password (at least 8 characters)" name="password" error={e.password}>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            className={inputClass}
-            required
-          />
+          <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} className={inputClass} required />
         </Field>
       </div>
 
@@ -115,21 +89,22 @@ export function RegisterForm({
           <ErrorPanel info={state.error} title="We couldn't create your profile" />
         </div>
       ) : null}
-
       {state.message ? (
-        <p className="sm:col-span-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="alert">
-          {state.message}
-        </p>
+        <div className="sm:col-span-2">
+          <Notice tone="warn">{state.message}</Notice>
+        </div>
       ) : null}
 
-      <div className="sm:col-span-2">
-        <button
-          type="submit"
-          disabled={pending}
-          className="w-full rounded-lg bg-[var(--brand)] px-4 py-2.5 font-semibold text-white hover:opacity-90 disabled:opacity-60 sm:w-auto"
-        >
+      <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+        <button type="submit" disabled={pending} className={buttonClass}>
           {pending ? "Creating profile…" : "Create profile"}
         </button>
+        <span className="text-sm text-slate-600">
+          Already have an account?{" "}
+          <Link href={`/c/${cohortSlug}/login`} className="font-medium text-[var(--brand)] underline">
+            Sign in
+          </Link>
+        </span>
       </div>
     </form>
   );

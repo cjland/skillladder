@@ -11,8 +11,11 @@ or any other tool is just a different skill map in the database.
 | URL | Who | What |
 |---|---|---|
 | `/` | Anyone | Generic page: "use the link your organization gave you" |
-| `/c/{cohort-slug}` | Learners | Branded cohort page: register, sign in, assessments, progress |
-| `/admin` | Super admin / org admins | Manage orgs, cohorts, content, groups, reports *(placeholder; protected before it shows data)* |
+| `/c/{cohort-slug}` | Learners | Branded cohort page: register (signs you in) |
+| `/c/{slug}/login`, `/forgot`, `/reset/{token}` | Learners | Sign in, forgot password, set new password |
+| `/c/{slug}/join` | Existing users | Join another cohort with the same account |
+| `/c/{slug}/me` | Learners | Learner home: progress steps and profile |
+| `/admin`, `/admin/login` | Super admins | Admin console (role-protected) |
 
 ### Data model (`src/db/schema.ts`)
 
@@ -36,10 +39,24 @@ down with Postgres row-level security — per cohort.
 1. Neon console → your project → **SQL Editor**.
 2. Paste and run `setup/01-schema.sql` (creates all tables; run once on an empty database).
 3. Paste and run `setup/02-seed.sql` (starter Excel skill map + `/c/demo` cohort; safe to re-run).
-4. Check `https://<your-app>/api/health` — with `ERROR_MODE=on` it lists missing tables and row counts.
+4. Paste and run `setup/03-auth.sql` (sign-in tables; safe to re-run, and upgrades databases created before sign-in existed).
+5. Register at `/c/demo`, then make yourself an admin in the SQL Editor:
+   `UPDATE users SET platform_role = 'super_admin' WHERE email = 'you@example.org';`
+6. Check `https://<your-app>/api/health` — with `ERROR_MODE=on` it lists missing tables and row counts.
 
 Later schema changes: `npm run db:push` from a machine with `DATABASE_URL` in `.env.local`
 (or a new SQL file in `setup/`).
+
+## Sign-in
+
+- Email + password (scrypt hashes). Sessions are random tokens in an httpOnly cookie; the database stores only
+  a SHA-256 hash (`user_sessions`), 30-day expiry.
+- Rate limiting via `auth_attempts`: 8 failed sign-ins per email / 30 per IP in 15 minutes; 3 reset requests per email.
+- Password reset links are single-use, expire in 60 minutes, and sign out other devices.
+- Forgot-password gives the same answer whether or not the email exists.
+- Email is sent through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are set. Until then, with `ERROR_MODE=on`,
+  the reset link is shown on screen so you can test.
+- Admin access = `users.platform_role = 'super_admin'`.
 
 ## Error handling & ERROR_MODE
 
@@ -66,6 +83,7 @@ cp .env.example .env.local     # add your Neon DATABASE_URL
 npm run db:push                # create tables in Neon
 npm run db:seed                # starter Excel skill map + demo cohort
 npm run dev                    # http://localhost:3000/c/demo
+# Using a plain local Postgres instead of Neon? Also set DATABASE_DRIVER=pg
 ```
 
 | Script | Does |
@@ -86,7 +104,7 @@ npm run dev                    # http://localhost:3000/c/demo
 
 - [x] Schema: subjects/skills, orgs/cohorts, enrollments, assessments, sessions, feedback, events
 - [x] Branded cohort page with registration (profile + consent)
-- [ ] Sign in, sessions, password reset by email
+- [x] Sign in, sessions, password reset (email via Resend once configured)
 - [ ] Skills assessment (self-rating + knowledge checks, branching) → suggested level
 - [ ] Admin: orgs, branding, cohorts, job functions
 - [ ] Placement: groups by level × job function, manual overrides

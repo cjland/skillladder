@@ -1,11 +1,13 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { hashPassword } from "@/lib/password";
 import { AppError, reportError, type ErrorInfo } from "@/lib/errors";
 import { isValidSlug } from "@/lib/cohorts";
+import { createSession } from "@/lib/session";
 
 export type RegisterState = {
   ok: boolean;
@@ -158,10 +160,8 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
       .values({ cohortId: cohort.id, enrollmentId, type: "registered" })
       .catch((err) => reportError("register-event-log", err, { enrollmentId }));
 
-    return {
-      ok: true,
-      message: `Thanks, ${input.firstName}! Your profile is set up. Next step: a short skills check.`,
-    };
+    // Sign them in. If this fails the account still exists; they can sign in manually.
+    await createSession(userId).catch((err) => reportError("register-create-session", err));
   } catch (err) {
     const info = reportError("register-action", err, {
       cohortSlug: input.cohortSlug,
@@ -169,4 +169,5 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
     });
     return { ok: false, error: info, values };
   }
+  redirect(`/c/${input.cohortSlug}/me?welcome=1`);
 }

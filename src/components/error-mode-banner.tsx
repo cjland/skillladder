@@ -13,9 +13,10 @@ async function Banner() {
         Developer links
       </Link>{" "}
       ·{" "}
-      <Link href="/api/health" className="underline">
+      {/* Plain <a>: <Link> would prefetch the API route on every page view. */}
+      <a href="/api/health" target="_blank" rel="noopener noreferrer" className="underline">
         Health check
-      </Link>
+      </a>
       . Turn off in Vercel before learners use the site.
     </div>
   );

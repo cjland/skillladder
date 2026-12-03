@@ -6,10 +6,10 @@ export default function Home() {
     <main className="flex flex-1 items-center justify-center bg-slate-50 px-6 py-20">
       <div className="max-w-xl text-center">
         <Image
-          src="/logo.png"
+          src="/skillladder-logo.png"
           alt="SkillLadder"
           width={800}
-          height={440}
+          height={414}
           priority
           className="mx-auto h-auto w-72 sm:w-80"
         />

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { connection } from "next/server";
 import { asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -13,6 +12,10 @@ const STATIC_LINKS: { href: string; label: string; note: string }[] = [
   { href: "/api/health", label: "/api/health", note: "Database, env vars, missing tables, row counts (JSON)" },
   { href: "/admin", label: "/admin", note: "Admin console" },
   { href: "/c/demo", label: "/c/demo", note: "Seeded demo cohort registration page" },
+  { href: "/c/demo/login", label: "/c/demo/login", note: "Demo cohort sign-in" },
+  { href: "/c/demo/forgot", label: "/c/demo/forgot", note: "Forgot password (reset link shown on screen while email isn't set up)" },
+  { href: "/c/demo/me", label: "/c/demo/me", note: "Learner home (requires sign-in)" },
+  { href: "/admin/login", label: "/admin/login", note: "Admin sign-in (super_admin only)" },
   { href: "/c/this-cohort-does-not-exist", label: "/c/(unknown)", note: "Test the 'program not found' page" },
 ];
 
@@ -50,9 +53,9 @@ async function CohortLinks() {
     <ul className="space-y-1">
       {rows.map((c) => (
         <li key={c.slug} className="text-sm">
-          <Link href={`/c/${c.slug}`} className="font-mono text-sl-blue underline">
+          <a href={`/c/${c.slug}`} target="_blank" rel="noopener noreferrer" className="font-mono text-sl-blue underline">
             /c/{c.slug}
-          </Link>{" "}
+          </a>{" "}
           <span className="text-slate-600">
             — {c.org}: {c.name}
           </span>{" "}
@@ -78,9 +81,10 @@ async function Panel() {
       <ul className="mt-3 space-y-1">
         {STATIC_LINKS.map((l) => (
           <li key={l.href} className="text-sm">
-            <Link href={l.href} className="font-mono text-sl-blue underline">
+            {/* Plain <a> so links (incl. the API route) aren't prefetched. */}
+            <a href={l.href} target="_blank" rel="noopener noreferrer" className="font-mono text-sl-blue underline">
               {l.label}
-            </Link>{" "}
+            </a>{" "}
             <span className="text-slate-600">— {l.note}</span>
           </li>
         ))}

@@ -1,25 +1,37 @@
 import { Suspense } from "react";
-import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCohortBySlug, safeColor, safeUrl } from "@/lib/cohorts";
+import { getCohortBySlug, getEnrollment, isCohortOpen } from "@/lib/cohorts";
+import { getCurrentUser } from "@/lib/session";
 import { reportError } from "@/lib/errors";
 import { ErrorPanel } from "@/components/error-panel";
 import { RegisterForm } from "./register-form";
 
 export default function CohortPage({ params }: PageProps<"/c/[slug]">) {
   return (
-    <Suspense fallback={<div className="flex-1 bg-slate-50" />}>
+    <Suspense fallback={<main className="flex-1" />}>
       <CohortLanding params={params} />
     </Suspense>
   );
 }
 
+async function load(slug: string) {
+  const data = await getCohortBySlug(slug);
+  if (!data) return null;
+  const user = await getCurrentUser();
+  const enrollment = user ? await getEnrollment(user.id, data.cohort.id) : null;
+  return { ...data, user, enrollment };
+}
+
+const primaryLink =
+  "mt-4 inline-block rounded-lg bg-[var(--brand)] px-4 py-2.5 font-semibold text-white hover:opacity-90";
+
 async function CohortLanding({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
 
-  let data: Awaited<ReturnType<typeof getCohortBySlug>>;
+  let data: Awaited<ReturnType<typeof load>>;
   try {
-    data = await getCohortBySlug(slug);
+    data = await load(slug);
   } catch (err) {
     const info = reportError("cohort-page", err, { slug });
     return (
@@ -30,62 +42,49 @@ async function CohortLanding({ params }: { params: Promise<{ slug: string }> }) 
   }
   if (!data) notFound();
 
-  const { cohort, org, jobFunctions } = data;
-  const primary = safeColor(org.primaryColor, "#0267ba");
-  const logoUrl = safeUrl(org.logoUrl);
-  const open = cohort.status === "registration" || cohort.status === "active";
+  const { cohort, jobFunctions, user, enrollment } = data;
 
   return (
-    <div
-      className="flex flex-1 flex-col bg-slate-50"
-      style={{ "--brand": primary } as React.CSSProperties}
-    >
-      <header className="bg-[var(--brand)] text-white">
-        <div className="mx-auto flex max-w-3xl items-center gap-4 px-6 py-5">
-          {logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt="" className="h-10 w-auto rounded bg-white p-1" />
-          ) : null}
-          <div>
-            <p className="text-sm opacity-80">{org.name}</p>
-            <h1 className="text-xl font-semibold">{cohort.name}</h1>
-          </div>
-        </div>
-      </header>
+    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
+      {cohort.welcomeMessage ? <p className="mb-8 text-lg text-slate-700">{cohort.welcomeMessage}</p> : null}
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
-        {cohort.welcomeMessage ? (
-          <p className="mb-8 text-lg text-slate-700">{cohort.welcomeMessage}</p>
-        ) : null}
-
-        {open ? (
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-lg font-semibold text-slate-900">Create your profile</h2>
-            <p className="mb-6 text-sm text-slate-500">Takes about a minute.</p>
-            <RegisterForm
-              cohortSlug={cohort.slug}
-              jobFunctions={jobFunctions.map((j) => ({ id: j.id, name: j.name }))}
-              visibilityNotice={cohort.visibilityNotice}
-            />
-          </section>
-        ) : (
-          <p className="rounded-xl border border-slate-200 bg-white p-6 text-slate-700">
-            Registration for this program isn&apos;t open right now. Please check with your program
-            coordinator.
+      {user ? (
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-slate-900">Welcome back, {user.firstName}</h2>
+          {enrollment ? (
+            <Link href={`/c/${cohort.slug}/me`} className={primaryLink}>
+              Go to your home page
+            </Link>
+          ) : (
+            <>
+              <p className="mt-2 text-slate-600">You&apos;re signed in but haven&apos;t joined this program yet.</p>
+              <Link href={`/c/${cohort.slug}/join`} className={primaryLink}>
+                Join this program
+              </Link>
+            </>
+          )}
+        </section>
+      ) : isCohortOpen(cohort.status) ? (
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="mb-1 text-lg font-semibold text-slate-900">Create your profile</h2>
+          <p className="mb-6 text-sm text-slate-500">Takes about a minute.</p>
+          <RegisterForm
+            cohortSlug={cohort.slug}
+            jobFunctions={jobFunctions.map((j) => ({ id: j.id, name: j.name }))}
+            visibilityNotice={cohort.visibilityNotice}
+          />
+        </section>
+      ) : (
+        <section className="rounded-xl border border-slate-200 bg-white p-6 text-slate-700">
+          <p>Registration for this program isn&apos;t open right now.</p>
+          <p className="mt-2">
+            Already registered?{" "}
+            <Link href={`/c/${cohort.slug}/login`} className="font-medium text-[var(--brand)] underline">
+              Sign in
+            </Link>
           </p>
-        )}
-      </main>
-
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-center gap-2 px-6 py-4 text-xs text-slate-500">
-          <span>Powered by</span>
-          <Image src="/logo-mark.png" alt="" width={36} height={20} />
-          <span className="font-semibold">
-            <span className="text-sl-navy">Skill</span>
-            <span className="text-sl-blue">Ladder</span>
-          </span>
-        </div>
-      </footer>
-    </div>
+        </section>
+      )}
+    </main>
   );
 }
