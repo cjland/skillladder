@@ -83,7 +83,7 @@ function sesHint(name: string, message: string): string | undefined {
     return "SES: sending is paused for this account/region. Check the SES Account dashboard.";
   if (name === "MailFromDomainNotVerifiedException")
     return "SES: the custom MAIL FROM domain isn't verified. Check Verified identities → your domain → MAIL FROM.";
-  if (/Region is missing|getaddrinfo.*amazonaws/i.test(message))
+  if (/Region is missing|Region not accepted|getaddrinfo.*amazonaws/i.test(message))
     return "SES: region problem. SES_REGION must be a code like us-west-2, matching where your identities are verified.";
   return undefined;
 }
@@ -94,6 +94,8 @@ function hintFor(err: unknown, message: string): string | undefined {
   if (ses) return ses;
   const code = pgCode(err);
   if (code && PG_HINTS[code]) return `Postgres ${code}: ${PG_HINTS[code]}`;
+  if (err instanceof AppError && err.code === "SES_REGION_INVALID")
+    return "SES_REGION must be only the region code, e.g. us-east-2 (no spaces, not pasted twice). Fix it in Vercel → Settings → Environment Variables, then redeploy.";
   if (/DATABASE_URL is not set/.test(message))
     return "Add DATABASE_URL in Vercel → Settings → Environment Variables, then redeploy.";
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|getaddrinfo/i.test(message))

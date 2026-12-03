@@ -89,7 +89,7 @@ function EmailCard({ email }: { email: string }) {
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="font-mono text-slate-500">{k}</dt>
-            <dd className={v === "missing" || v === "Not configured" ? "font-medium text-red-600" : "text-slate-900"}>{v}</dd>
+            <dd className={v === "missing" || v === "Not configured" || v.startsWith("INVALID") ? "font-medium text-red-600" : "text-slate-900"}>{v}</dd>
           </div>
         ))}
       </dl>

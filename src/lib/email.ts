@@ -1,6 +1,6 @@
 import "server-only";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
-import { reportError, type ErrorInfo } from "@/lib/errors";
+import { AppError, reportError, type ErrorInfo } from "@/lib/errors";
 
 /**
  * Outgoing email. Provider is picked from environment variables:
@@ -26,13 +26,26 @@ export function emailConfigured(): boolean {
   return emailProvider() !== "none";
 }
 
+const REGION_RE = /^[a-z]{2}(-gov)?-[a-z]+-\d$/;
+
+/** SES_REGION trimmed; null if missing. */
+function sesRegion(): string | null {
+  return process.env.SES_REGION?.trim() || null;
+}
+
 /** Which email settings are present (names only, never values) — for /api/health and admin. */
 export function emailConfigStatus() {
-  const has = (k: string) => (process.env[k] ? "set" : "missing");
+  const has = (k: string) => (process.env[k]?.trim() ? "set" : "missing");
+  const region = sesRegion();
+  const regionStatus = !region
+    ? "missing"
+    : REGION_RE.test(region)
+      ? region
+      : `INVALID: "${region}" (should look like us-east-2)`;
   return {
     provider: emailProvider(),
     EMAIL_FROM: process.env.EMAIL_FROM ?? "missing", // a from-address isn't secret
-    SES_REGION: process.env.SES_REGION ?? "missing",
+    SES_REGION: regionStatus,
     SES_ACCESS_KEY_ID: has("SES_ACCESS_KEY_ID"),
     SES_SECRET_ACCESS_KEY: has("SES_SECRET_ACCESS_KEY"),
     RESEND_API_KEY: has("RESEND_API_KEY"),
@@ -42,11 +55,20 @@ export function emailConfigStatus() {
 let _ses: SESv2Client | null = null;
 function ses(): SESv2Client {
   if (!_ses) {
+    const region = sesRegion()!;
+    if (!REGION_RE.test(region)) {
+      throw new AppError(
+        "SES_REGION_INVALID",
+        "Email isn't configured correctly.",
+        { details: { SES_REGION: region, fix: "Set SES_REGION in Vercel to just the region code, e.g. us-east-2, then redeploy." } },
+      );
+    }
     _ses = new SESv2Client({
-      region: process.env.SES_REGION,
+      region,
       credentials: {
-        accessKeyId: process.env.SES_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.SES_SECRET_ACCESS_KEY!,
+        // trim: pasted keys often carry a stray space or newline
+        accessKeyId: process.env.SES_ACCESS_KEY_ID!.trim(),
+        secretAccessKey: process.env.SES_SECRET_ACCESS_KEY!.trim(),
       },
     });
   }
@@ -73,7 +95,7 @@ export async function sendEmail(msg: {
     if (provider === "ses") {
       const out = await ses().send(
         new SendEmailCommand({
-          FromEmailAddress: process.env.EMAIL_FROM,
+          FromEmailAddress: process.env.EMAIL_FROM!.trim(),
           Destination: { ToAddresses: [msg.to] },
           Content: {
             Simple: {
