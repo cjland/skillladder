@@ -57,39 +57,59 @@ export function StageForm({
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-slate-900">How comfortable are you with…</h2>
           <p className="mt-1 text-sm text-slate-600">Be honest — this only helps us pick the right class for you.</p>
-          <ul className="mt-4 divide-y divide-slate-100">
+
+          {/* Column headings (wide screens): skill on the left, the 5 choices across the top */}
+          <div
+            className="sticky top-0 z-10 mt-4 hidden grid-cols-[minmax(0,2.2fr)_repeat(5,minmax(0,1fr))] gap-2 border-b border-slate-200 bg-white py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid"
+            aria-hidden
+          >
+            <div className="text-left">Skill</div>
+            {RATING_LABELS.map((l) => (
+              <div key={l}>{l}</div>
+            ))}
+          </div>
+
+          <ul className="mt-2 divide-y divide-slate-100 md:mt-0">
             {ratings.map((q) => {
               const val = (answers[q.id] as string) ?? "";
+              const isMissing = missing.has(q.id);
               return (
-                <li key={q.id} className={"py-4 " + (missing.has(q.id) ? "-mx-2 rounded-lg bg-red-50 px-2" : "")}>
-                  <fieldset>
-                    <legend className="font-medium text-slate-900">{q.skillName ?? q.prompt}</legend>
-                    {missing.has(q.id) ? <p className="text-sm text-red-600">Please choose one.</p> : null}
-                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-5">
-                      {RATING_LABELS.map((label, i) => {
-                        const v = String(i + 1);
-                        const checked = val === v;
-                        return (
-                          <label
-                            key={v}
-                            className={
-                              "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm sm:flex-col sm:gap-1 sm:text-center " +
-                              (checked ? "border-[var(--brand)] bg-[var(--brand)]/10 font-medium" : "border-slate-200 hover:bg-slate-50")
-                            }
-                          >
-                            <input
-                              type="radio"
-                              name={`q_${q.id}`}
-                              value={v}
-                              checked={checked}
-                              onChange={() => set(q.id, v)}
-                              className="accent-[var(--brand)]"
-                            />
-                            <span>{label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
+                <li key={q.id} className={isMissing ? "rounded-lg bg-red-50" : ""}>
+                  <fieldset className="grid grid-cols-1 gap-2 px-2 py-3 md:grid-cols-[minmax(0,2.2fr)_repeat(5,minmax(0,1fr))] md:items-center">
+                    <legend className="contents">
+                      <span className="font-medium text-slate-900 md:pr-2">
+                        {q.skillName ?? q.prompt}
+                        {isMissing ? <span className="block text-sm font-normal text-red-600">Please choose one.</span> : null}
+                      </span>
+                    </legend>
+                    {RATING_LABELS.map((label, i) => {
+                      const v = String(i + 1);
+                      const checked = val === v;
+                      return (
+                        <label
+                          key={v}
+                          title={label}
+                          className={
+                            "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm md:justify-center md:border-transparent md:px-0 md:py-2.5 " +
+                            (checked
+                              ? "border-[var(--brand)] bg-[var(--brand)]/10 font-medium md:border-[var(--brand)]"
+                              : "border-slate-200 hover:bg-slate-50")
+                          }
+                        >
+                          <input
+                            type="radio"
+                            name={`q_${q.id}`}
+                            value={v}
+                            checked={checked}
+                            onChange={() => set(q.id, v)}
+                            className="h-4 w-4 accent-[var(--brand)]"
+                            aria-label={`${q.skillName ?? q.prompt}: ${label}`}
+                          />
+                          {/* Text label only on small screens; wide screens use the column headings */}
+                          <span className="md:sr-only">{label}</span>
+                        </label>
+                      );
+                    })}
                   </fieldset>
                 </li>
               );
@@ -106,14 +126,20 @@ export function StageForm({
             key={q.id}
             className={"rounded-xl border bg-white p-5 shadow-sm " + (isMissing ? "border-red-300 ring-2 ring-red-100" : "border-slate-200")}
           >
-            <fieldset>
-              <legend className="font-medium text-slate-900">
-                {ratings.length ? <span className="mr-2 text-slate-400">Q{n}.</span> : null}
-                {q.prompt}
-              </legend>
-              {isMissing ? <p className="mt-1 text-sm text-red-600">Please choose an answer.</p> : null}
-              {q.data ? <MiniSheetView sheet={q.data} /> : null}
-              <QuestionInput q={q} value={answers[q.id]} onChange={(v) => set(q.id, v)} />
+            <fieldset className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
+              {/* Left: the question (and any spreadsheet example) */}
+              <div>
+                <legend className="font-medium text-slate-900">
+                  {ratings.length ? <span className="mr-2 text-slate-400">Q{n}.</span> : null}
+                  {q.prompt}
+                </legend>
+                {isMissing ? <p className="mt-1 text-sm text-red-600">Please choose an answer.</p> : null}
+                {q.data ? <MiniSheetView sheet={q.data} /> : null}
+              </div>
+              {/* Right: the choices */}
+              <div>
+                <QuestionInput q={q} value={answers[q.id]} onChange={(v) => set(q.id, v)} />
+              </div>
             </fieldset>
           </section>
         );
@@ -154,7 +180,7 @@ function QuestionInput({
         maxLength={2000}
         value={(value as string) ?? ""}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-3 block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/30"
+        className="block w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/30"
       />
     );
   }
@@ -162,7 +188,7 @@ function QuestionInput({
   if (q.kind === "multi_select") {
     const selected = new Set((value as string[]) ?? []);
     return (
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2">
         {q.options?.map((o) => {
           const checked = selected.has(o.id);
           return (
@@ -192,7 +218,7 @@ function QuestionInput({
   const isKnowledge = Boolean(q.skillName);
   const opts = [...(q.options ?? []), ...(isKnowledge ? [{ id: NOT_SURE, label: "I'm not sure" }] : [])];
   return (
-    <div className="mt-3 space-y-2">
+    <div className="space-y-2">
       {opts.map((o) => {
         const checked = value === o.id;
         return (

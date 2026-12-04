@@ -50,7 +50,7 @@ async function CohortFrame({
   return (
     <div className="flex flex-1 flex-col bg-slate-50" style={{ "--brand": primary } as React.CSSProperties}>
       <header className="bg-[var(--brand)] text-white">
-        <div className="mx-auto flex max-w-3xl items-center gap-4 px-6 py-5">
+        <div className="mx-auto flex max-w-5xl items-center gap-4 px-6 py-5">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={logoUrl} alt="" className="h-10 w-auto rounded bg-white p-1" />

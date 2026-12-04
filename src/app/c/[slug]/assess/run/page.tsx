@@ -17,7 +17,7 @@ export default function AssessRunPage(props: PageProps<"/c/[slug]/assess/run">) 
   return (
     <Suspense
       fallback={
-        <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
           <div className="h-96 animate-pulse rounded-xl border border-slate-200 bg-white" />
         </main>
       }
@@ -98,5 +98,5 @@ async function Run({ params }: PageProps<"/c/[slug]/assess/run">) {
 }
 
 function Main({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6">{children}</main>;
+  return <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">{children}</main>;
 }
