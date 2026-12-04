@@ -44,11 +44,13 @@ export const questionKind = pgEnum("question_kind", [
   "multiple_choice", // knowledge check, one correct option
   "practical", // do a task in a workbook, enter the result
   "free_text", // open answer, not scored
+  "multi_select", // pick any number of options (profile questions)
 ]);
 export const questionUse = pgEnum("question_use", [
   "assessment", // placement + pre/post comparison
   "post_class", // QR survey after a session
   "both",
+  "profile", // "about your work" questions, not tied to a skill, not scored
 ]);
 export const attemptKind = pgEnum("attempt_kind", [
   "pre", // placement assessment
@@ -140,6 +142,11 @@ export const questions = pgTable(
     imageUrl: text("image_url"),
     // For practical questions: the expected answer to compare against.
     expectedAnswer: text("expected_answer"),
+    // Optional mini spreadsheet shown with the question:
+    // { "cols": ["A","B"], "rows": [["Name","Amount"],["Ana","25"]], "firstRow": 1, "highlight": "B2" }
+    data: jsonb("data"),
+    // Shown after answering (post-class reviews); not shown during placement.
+    explanation: text("explanation"),
     // Editing a question creates a new version; old answers keep pointing
     // at the version they answered.
     version: integer("version").notNull().default(1),
@@ -201,6 +208,8 @@ export const cohorts = pgTable("cohorts", {
   welcomeMessage: text("welcome_message"),
   // Text shown at registration about who can see results.
   visibilityNotice: text("visibility_notice"),
+  // Show the suggested level ("Intermediate") on the learner's results page.
+  showLevelToLearner: boolean("show_level_to_learner").notNull().default(false),
   startsOn: date("starts_on"),
   endsOn: date("ends_on"),
   createdAt: createdAt(),
@@ -373,6 +382,10 @@ export const attempts = pgTable(
       .references(() => enrollments.id, { onDelete: "cascade" }),
     kind: attemptKind("kind").notNull(),
     sessionId: uuid("session_id").references(() => classSessions.id),
+    // Where the learner is: "profile", "level:1", "level:2", ... or "done".
+    stage: text("stage"),
+    // Scores per level and per skill, suggested level (written at each stage).
+    result: jsonb("result"),
     startedAt: createdAt("started_at"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
@@ -392,6 +405,7 @@ export const responses = pgTable(
     // Copied from the question so skill reports don't need extra joins.
     skillId: uuid("skill_id").references(() => skills.id),
     optionId: uuid("option_id").references(() => questionOptions.id),
+    optionIds: uuid("option_ids").array(), // multi_select answers
     ratingValue: integer("rating_value"), // 1–5 for self_rating
     textValue: text("text_value"),
     isCorrect: boolean("is_correct"),

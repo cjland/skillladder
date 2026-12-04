@@ -1,6 +1,6 @@
--- SkillLadder: create all tables (fresh install, step 1 of 2).
+-- SkillLadder: create all tables (fresh install, step 1).
 -- Paste into the Neon SQL Editor and click Run. Run once, on an empty database.
--- Already ran an older 01? Run 03-auth.sql instead of this file.
+-- Existing database? Skip this and run the numbered upgrade files you haven't run yet (03, 04, ...).
 -- Wrapped in a transaction: if anything fails, nothing is created.
 -- Generated from src/db/schema.ts by drizzle-kit.
 
@@ -10,8 +10,8 @@ CREATE TYPE "public"."attempt_kind" AS ENUM('pre', 'session', 'post', 'followup'
 CREATE TYPE "public"."cohort_status" AS ENUM('draft', 'registration', 'active', 'closed');
 CREATE TYPE "public"."enrollment_role" AS ENUM('learner', 'instructor', 'org_admin');
 CREATE TYPE "public"."platform_role" AS ENUM('super_admin', 'user');
-CREATE TYPE "public"."question_kind" AS ENUM('self_rating', 'multiple_choice', 'practical', 'free_text');
-CREATE TYPE "public"."question_use" AS ENUM('assessment', 'post_class', 'both');
+CREATE TYPE "public"."question_kind" AS ENUM('self_rating', 'multiple_choice', 'practical', 'free_text', 'multi_select');
+CREATE TYPE "public"."question_use" AS ENUM('assessment', 'post_class', 'both', 'profile');
 CREATE TYPE "public"."resource_kind" AS ENUM('video', 'article', 'file', 'course');
 CREATE TABLE "attempts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -19,6 +19,8 @@ CREATE TABLE "attempts" (
 	"enrollment_id" uuid NOT NULL,
 	"kind" "attempt_kind" NOT NULL,
 	"session_id" uuid,
+	"stage" text,
+	"result" jsonb,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"completed_at" timestamp with time zone
 );
@@ -69,6 +71,7 @@ CREATE TABLE "cohorts" (
 	"status" "cohort_status" DEFAULT 'draft' NOT NULL,
 	"welcome_message" text,
 	"visibility_notice" text,
+	"show_level_to_learner" boolean DEFAULT false NOT NULL,
 	"starts_on" date,
 	"ends_on" date,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -163,6 +166,8 @@ CREATE TABLE "questions" (
 	"prompt" text NOT NULL,
 	"image_url" text,
 	"expected_answer" text,
+	"data" jsonb,
+	"explanation" text,
 	"version" integer DEFAULT 1 NOT NULL,
 	"active" boolean DEFAULT true NOT NULL,
 	"sort" integer DEFAULT 0 NOT NULL,
@@ -185,6 +190,7 @@ CREATE TABLE "responses" (
 	"question_id" uuid NOT NULL,
 	"skill_id" uuid,
 	"option_id" uuid,
+	"option_ids" uuid[],
 	"rating_value" integer,
 	"text_value" text,
 	"is_correct" boolean,

@@ -3,6 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { loadCohortContext } from "@/lib/cohort-page";
 import { ErrorPanel } from "@/components/error-panel";
 import { Notice } from "@/components/form";
+import Link from "next/link";
+import { getPlacementAttempt } from "@/lib/assessment";
+import { reportError } from "@/lib/errors";
 
 export default function MePage(props: PageProps<"/c/[slug]/me">) {
   return (
@@ -18,7 +21,12 @@ export default function MePage(props: PageProps<"/c/[slug]/me">) {
   );
 }
 
-type Step = { title: string; detail: string; state: "done" | "next" | "later" };
+type Step = {
+  title: string;
+  detail: string;
+  state: "done" | "next" | "later";
+  link?: { href: string; label: string };
+};
 
 async function Me({ params, searchParams }: PageProps<"/c/[slug]/me">) {
   const { slug } = await params;
@@ -38,22 +46,43 @@ async function Me({ params, searchParams }: PageProps<"/c/[slug]/me">) {
 
   const { user, enrollment } = ctx;
   const level = enrollment.placedLevelName ?? enrollment.suggestedLevelName;
+  const showLevel = ctx.data.cohort.showLevelToLearner;
+
+  let attempt: Awaited<ReturnType<typeof getPlacementAttempt>> = null;
+  try {
+    attempt = await getPlacementAttempt(enrollment.id);
+  } catch (err) {
+    reportError("me-attempt", err, { slug });
+  }
+  const assessed = Boolean(attempt?.completedAt);
 
   const steps: Step[] = [
     { title: "Create your profile", detail: "Done — thanks!", state: "done" },
-    {
-      title: "Take the skills check",
-      detail: "About 10–15 minutes. Helps us place you in the right class. (Coming soon.)",
-      state: level ? "done" : "next",
-    },
+    assessed
+      ? {
+          title: "Take the skills check",
+          detail: "Done — thanks!",
+          state: "done",
+          link: { href: `/c/${slug}/assess/results`, label: "See your results" },
+        }
+      : {
+          title: "Take the skills check",
+          detail: attempt
+            ? "You've started — pick up where you left off."
+            : "About 10–15 minutes. Helps us place you in the right class.",
+          state: "next",
+          link: { href: `/c/${slug}/assess`, label: attempt ? "Continue the skills check" : "Start the skills check" },
+        },
     {
       title: "Get your class placement",
       detail: enrollment.groupName
-        ? `You're in ${enrollment.groupName}${level ? ` (${level})` : ""}.`
-        : level
-          ? `Suggested level: ${level}. Your group will be assigned soon.`
+        ? `You're in ${enrollment.groupName}${showLevel && level ? ` (${level})` : ""}.`
+        : assessed
+          ? showLevel && level
+            ? `Suggested level: ${level}. Your group will be assigned soon.`
+            : "We're reviewing your results. Your group will be assigned soon."
           : "We'll place you after your skills check.",
-      state: enrollment.groupName ? "done" : level ? "next" : "later",
+      state: enrollment.groupName ? "done" : assessed ? "next" : "later",
     },
     { title: "Attend your 3 classes", detail: "Rate what you learned after each class with the QR code.", state: "later" },
   ];
@@ -97,6 +126,18 @@ async function Me({ params, searchParams }: PageProps<"/c/[slug]/me">) {
                   ) : null}
                 </p>
                 <p className="text-sm text-slate-600">{s.detail}</p>
+                {s.link ? (
+                  <Link
+                    href={s.link.href}
+                    className={
+                      s.state === "next"
+                        ? "mt-2 inline-block rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90"
+                        : "mt-1 inline-block text-sm font-medium text-[var(--brand)] underline"
+                    }
+                  >
+                    {s.link.label}
+                  </Link>
+                ) : null}
               </div>
             </li>
           ))}

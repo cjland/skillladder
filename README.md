@@ -40,12 +40,34 @@ down with Postgres row-level security — per cohort.
 2. Paste and run `setup/01-schema.sql` (creates all tables; run once on an empty database).
 3. Paste and run `setup/02-seed.sql` (starter Excel skill map + `/c/demo` cohort; safe to re-run).
 4. Paste and run `setup/03-auth.sql` (sign-in tables; safe to re-run, and upgrades databases created before sign-in existed).
-5. Register at `/c/demo`, then make yourself an admin in the SQL Editor:
+5. Paste and run `setup/04-assessment.sql`, then `setup/05-question-bank.sql` (skills check; both safe to re-run).
+6. Register at `/c/demo`, then make yourself an admin in the SQL Editor:
    `UPDATE users SET platform_role = 'super_admin' WHERE email = 'you@example.org';`
-6. Check `https://<your-app>/api/health` — with `ERROR_MODE=on` it lists missing tables and row counts.
+7. Check `https://<your-app>/api/health` — with `ERROR_MODE=on` it lists missing tables and row counts.
 
 Later schema changes: `npm run db:push` from a machine with `DATABASE_URL` in `.env.local`
 (or a new SQL file in `setup/`).
+
+## Skills check (placement)
+
+Learner flow: `/c/{slug}/assess` → `/assess/run` (one page per part) → `/assess/results`.
+
+1. **About your work** (profile questions: Excel version, how often, what for, goals; not scored)
+2. **Beginner**: self-rate each Beginner skill (1–5) + knowledge questions (with an "I'm not sure" choice)
+3. **Intermediate**, then **Advanced**: only if the previous level was passed
+
+Scoring (`src/lib/scoring.ts`, easy to tune): per skill/level `0.7 × knowledge + 0.3 × confidence`;
+a level passes at ≥ 0.70 with ≥ 60% knowledge correct. Suggested level = first level not passed
+(or the top level). Saved to `enrollments.suggested_level_id` and `attempts.result`.
+Progress saves after each part, so learners can stop and resume. Answer options are shuffled per learner;
+correct answers never reach the browser.
+
+Results page shows strengths and "what we'll work on". The level name is shown to learners only when
+`cohorts.show_level_to_learner` is true (off by default).
+
+**Editing questions:** edit `setup/question-bank/excel.json`, run `npm run gen:questions` (validates: exactly one
+correct answer, known skill codes, no duplicates), then run the regenerated `setup/05-question-bank.sql` in Neon.
+New questions are added; existing prompts are skipped. Another subject (e.g. Claude) = another JSON file.
 
 ## Sign-in
 
@@ -128,7 +150,7 @@ npm run dev                    # http://localhost:3000/c/demo
 - [x] Schema: subjects/skills, orgs/cohorts, enrollments, assessments, sessions, feedback, events
 - [x] Branded cohort page with registration (profile + consent)
 - [x] Sign in, sessions, password reset (email via Resend once configured)
-- [ ] Skills assessment (self-rating + knowledge checks, branching) → suggested level
+- [x] Skills check (profile questions, self-rating + knowledge checks, branching) → suggested level
 - [ ] Admin: orgs, branding, cohorts, job functions
 - [ ] Placement: groups by level × job function, manual overrides
 - [ ] Sessions: schedule, skills covered, QR post-class survey, attendance

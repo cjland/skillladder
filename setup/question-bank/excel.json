@@ -1,0 +1,376 @@
+{
+  "subject": "excel",
+  "notes": "Starter Excel question bank. Edit here, then run `npm run gen:questions` to rebuild setup/05-question-bank.sql. Each knowledge question has exactly one correct option (marked with \"correct\": true). Learners also get an automatic \"I'm not sure\" choice, scored as incorrect. Mini sheets: cols = column letters, firstRow = row number of the first row, rows = cell text.",
+  "profile": [
+    {
+      "kind": "multiple_choice",
+      "prompt": "Which version of Excel do you use most?",
+      "options": [
+        "Microsoft 365 on Windows",
+        "Microsoft 365 on a Mac",
+        "Excel 2019 or 2021",
+        "An older version (2016 or earlier)",
+        "Excel on the web (in a browser)",
+        "Google Sheets",
+        "Not sure"
+      ]
+    },
+    {
+      "kind": "multiple_choice",
+      "prompt": "How often do you use Excel?",
+      "options": ["Every day", "A few times a week", "A few times a month", "Rarely", "Never"]
+    },
+    {
+      "kind": "multi_select",
+      "prompt": "What do you use Excel for? (Choose all that apply.)",
+      "options": [
+        "Budgets and finance",
+        "Donor, member or contact lists",
+        "Grant reporting",
+        "Program or client data",
+        "Volunteer tracking",
+        "Schedules and calendars",
+        "Inventory",
+        "Reports or charts for leadership",
+        "Other"
+      ]
+    },
+    {
+      "kind": "free_text",
+      "prompt": "What's one thing you'd love to be able to do in Excel after this training? (Optional)"
+    }
+  ],
+  "knowledge": [
+    {
+      "skill": "excel.basics.cells",
+      "prompt": "What is the address of the cell in column C, row 5?",
+      "options": [{ "label": "C5", "correct": true }, { "label": "5C" }, { "label": "C:5" }, { "label": "R5" }],
+      "explanation": "A cell address is the column letter followed by the row number."
+    },
+    {
+      "skill": "excel.basics.cells",
+      "prompt": "Which cells does the range A1:A10 include?",
+      "options": [
+        { "label": "A1 through A10 (10 cells in column A)", "correct": true },
+        { "label": "Only A1 and A10" },
+        { "label": "Columns A through J in row 1" },
+        { "label": "Every cell in rows 1 to 10" }
+      ],
+      "explanation": "A colon means \"through\": A1:A10 is every cell from A1 down to A10."
+    },
+    {
+      "skill": "excel.basics.navigate",
+      "prompt": "Where do you click to switch to a different worksheet in the same workbook?",
+      "options": [
+        { "label": "The sheet tabs at the bottom of the window", "correct": true },
+        { "label": "The formula bar" },
+        { "label": "The column letters at the top" },
+        { "label": "The Save button" }
+      ],
+      "explanation": "Each worksheet has a tab along the bottom of the window."
+    },
+    {
+      "skill": "excel.basics.navigate",
+      "prompt": "You want the column headings to stay visible while you scroll down a long list. Which feature does this?",
+      "options": [
+        { "label": "Freeze Panes", "correct": true },
+        { "label": "Wrap Text" },
+        { "label": "Merge & Center" },
+        { "label": "Hide" }
+      ],
+      "explanation": "View → Freeze Panes keeps the top rows (or left columns) in place while you scroll."
+    },
+    {
+      "skill": "excel.basics.save",
+      "prompt": "Which file type is the standard format for a modern Excel workbook?",
+      "options": [{ "label": ".xlsx", "correct": true }, { "label": ".docx" }, { "label": ".pdf" }, { "label": ".txt" }],
+      "explanation": ".xlsx is Excel's standard workbook format."
+    },
+    {
+      "skill": "excel.basics.save",
+      "prompt": "You save a workbook that has three sheets as a .csv file. What happens?",
+      "options": [
+        { "label": "Only the current sheet's values are saved; formatting and the other sheets are lost", "correct": true },
+        { "label": "All three sheets are saved with their formatting" },
+        { "label": "Excel saves it as a PDF instead" },
+        { "label": "Nothing changes; .csv is the same as .xlsx" }
+      ],
+      "explanation": "CSV is plain text: one sheet, values only. Keep an .xlsx copy of your real workbook."
+    },
+    {
+      "skill": "excel.format.text",
+      "prompt": "What is the keyboard shortcut to make selected cells bold?",
+      "options": [
+        { "label": "Ctrl+B (Cmd+B on a Mac)", "correct": true },
+        { "label": "Ctrl+U" },
+        { "label": "Ctrl+D" },
+        { "label": "Ctrl+F" }
+      ],
+      "explanation": "Ctrl+B toggles bold. (Ctrl+U is underline, Ctrl+D fills down, Ctrl+F is Find.)"
+    },
+    {
+      "skill": "excel.format.text",
+      "prompt": "A long title in cell A1 spills across several empty cells. You want it to stay inside A1, on more than one line. Which option do you use?",
+      "options": [
+        { "label": "Wrap Text", "correct": true },
+        { "label": "Merge & Center" },
+        { "label": "AutoSum" },
+        { "label": "Freeze Panes" }
+      ],
+      "explanation": "Wrap Text breaks the text onto multiple lines inside the cell."
+    },
+    {
+      "skill": "excel.format.numbers",
+      "prompt": "A cell shows 0.25. Which number format makes it display as 25%?",
+      "options": [{ "label": "Percentage", "correct": true }, { "label": "Currency" }, { "label": "Text" }, { "label": "Date" }],
+      "explanation": "Percentage format multiplies the displayed value by 100 and adds a % sign."
+    },
+    {
+      "skill": "excel.format.numbers",
+      "prompt": "A cell shows ###### instead of a number. What is the most likely reason?",
+      "options": [
+        { "label": "The column is too narrow to show the number or date", "correct": true },
+        { "label": "The formula has an error" },
+        { "label": "The file is damaged" },
+        { "label": "The cell is locked" }
+      ],
+      "explanation": "Widen the column (double-click the column border) and the value appears."
+    },
+    {
+      "skill": "excel.formulas.basic",
+      "prompt": "What does =AVERAGE(B2:B5) return for the values shown?",
+      "data": { "cols": ["A", "B"], "firstRow": 1, "rows": [["Week", "Volunteers"], ["1", "4"], ["2", "8"], ["3", "6"], ["4", "2"]] },
+      "options": [{ "label": "5", "correct": true }, { "label": "20" }, { "label": "4" }, { "label": "2" }],
+      "explanation": "4 + 8 + 6 + 2 = 20, divided by 4 values = 5."
+    },
+    {
+      "skill": "excel.formulas.basic",
+      "prompt": "Which formula counts how many cells in A2:A50 contain numbers?",
+      "options": [
+        { "label": "=COUNT(A2:A50)", "correct": true },
+        { "label": "=SUM(A2:A50)" },
+        { "label": "=TOTAL(A2:A50)" },
+        { "label": "=NUMBER(A2:A50)" }
+      ],
+      "explanation": "COUNT counts cells with numbers. (COUNTA counts any non-empty cell.)"
+    },
+    {
+      "skill": "excel.data.sort_filter",
+      "prompt": "You want to see only the donors from Oregon in a long list, without deleting anyone. What should you use?",
+      "options": [{ "label": "Filter", "correct": true }, { "label": "Sort" }, { "label": "Delete the other rows" }, { "label": "Hide columns" }],
+      "explanation": "A filter hides non-matching rows temporarily; clearing it shows everyone again."
+    },
+    {
+      "skill": "excel.data.sort_filter",
+      "prompt": "You select only the Amount column and sort it largest to smallest, choosing \"Continue with the current selection.\" What happens?",
+      "options": [
+        { "label": "The amounts no longer line up with the right names", "correct": true },
+        { "label": "Each whole row moves together" },
+        { "label": "Excel refuses to sort" },
+        { "label": "The amounts are added up" }
+      ],
+      "explanation": "Sorting one column alone scrambles your data. Choose \"Expand the selection\" or sort from a cell inside the list."
+    },
+    {
+      "skill": "excel.format.conditional",
+      "prompt": "You want every amount over $1,000 to turn green automatically, even when the numbers change. What should you use?",
+      "options": [
+        { "label": "Conditional Formatting", "correct": true },
+        { "label": "Fill Color" },
+        { "label": "Format Painter" },
+        { "label": "Data Validation" }
+      ],
+      "explanation": "Conditional Formatting applies a format based on a rule, so it updates when values change."
+    },
+    {
+      "skill": "excel.format.conditional",
+      "prompt": "Where do you edit or delete a conditional formatting rule you already created?",
+      "options": [
+        { "label": "Home → Conditional Formatting → Manage Rules", "correct": true },
+        { "label": "Home → Clear → Clear Contents" },
+        { "label": "Format Cells → Font" },
+        { "label": "Find & Select → Go To" }
+      ],
+      "explanation": "Manage Rules lists every rule for the selection or sheet, where you can edit or delete them."
+    },
+    {
+      "skill": "excel.formulas.references",
+      "prompt": "Cell C2 contains =B2*$E$1. You copy it down to C3. What formula is in C3?",
+      "options": [
+        { "label": "=B3*$E$1", "correct": true },
+        { "label": "=B3*$E$2" },
+        { "label": "=B2*$E$1" },
+        { "label": "=C3*$F$1" }
+      ],
+      "explanation": "B2 is relative, so it shifts to B3. $E$1 is absolute, so it stays put."
+    },
+    {
+      "skill": "excel.formulas.references",
+      "prompt": "What do the $ signs in =$A$1 do?",
+      "options": [
+        { "label": "Keep the formula pointing at A1 when it's copied", "correct": true },
+        { "label": "Format the result as currency" },
+        { "label": "Convert the value to dollars" },
+        { "label": "Make the cell read-only" }
+      ],
+      "explanation": "$ locks the column and/or row so the reference doesn't change when copied."
+    },
+    {
+      "skill": "excel.formulas.logic",
+      "prompt": "C2 contains =IF(B2>=500,\"Met\",\"Not met\"). Using the value shown, what does C2 display?",
+      "data": { "cols": ["A", "B", "C"], "firstRow": 1, "rows": [["Program", "Raised", "Goal"], ["Youth", "450", "?"]], "highlight": "C2" },
+      "options": [{ "label": "Not met", "correct": true }, { "label": "Met" }, { "label": "FALSE" }, { "label": "An error" }],
+      "explanation": "450 is not >= 500, so IF returns the second result, \"Not met\"."
+    },
+    {
+      "skill": "excel.formulas.logic",
+      "prompt": "Which formula shows \"Yes\" only when A2 is greater than 10 AND B2 says \"Active\"?",
+      "options": [
+        { "label": "=IF(AND(A2>10,B2=\"Active\"),\"Yes\",\"No\")", "correct": true },
+        { "label": "=IF(OR(A2>10,B2=\"Active\"),\"Yes\",\"No\")" },
+        { "label": "=AND(IF(A2>10),B2=\"Active\")" },
+        { "label": "=IF(A2>10,\"Yes\",B2=\"Active\")" }
+      ],
+      "explanation": "AND is TRUE only when every condition is TRUE; IF then picks \"Yes\" or \"No\"."
+    },
+    {
+      "skill": "excel.formulas.conditional_agg",
+      "prompt": "What does =SUMIFS(B2:B5, A2:A5, \"Food\") return?",
+      "data": { "cols": ["A", "B"], "firstRow": 1, "rows": [["Program", "Amount"], ["Food", "100"], ["Housing", "250"], ["Food", "300"], ["Youth", "50"]] },
+      "options": [{ "label": "400", "correct": true }, { "label": "100" }, { "label": "700" }, { "label": "2" }],
+      "explanation": "SUMIFS adds the amounts where Program is \"Food\": 100 + 300 = 400."
+    },
+    {
+      "skill": "excel.formulas.conditional_agg",
+      "prompt": "Using the same list, which formula counts how many rows say \"Food\"?",
+      "data": { "cols": ["A", "B"], "firstRow": 1, "rows": [["Program", "Amount"], ["Food", "100"], ["Housing", "250"], ["Food", "300"], ["Youth", "50"]] },
+      "options": [
+        { "label": "=COUNTIFS(A2:A5,\"Food\")", "correct": true },
+        { "label": "=SUMIFS(A2:A5,\"Food\")" },
+        { "label": "=COUNT(A2:A5,\"Food\")" },
+        { "label": "=COUNTA(\"Food\")" }
+      ],
+      "explanation": "COUNTIFS counts cells that meet a condition (COUNTIF works too). The answer is 2."
+    },
+    {
+      "skill": "excel.data.tables",
+      "prompt": "What is a main benefit of turning a list into an Excel Table (Insert → Table)?",
+      "options": [
+        { "label": "Formulas and formatting extend automatically when you add rows", "correct": true },
+        { "label": "The file becomes read-only" },
+        { "label": "The data turns into a chart" },
+        { "label": "Duplicates are removed automatically" }
+      ],
+      "explanation": "Tables grow with your data, so totals, formulas, charts and PivotTables pick up new rows."
+    },
+    {
+      "skill": "excel.data.tables",
+      "prompt": "In a table named Donations, what does =SUM(Donations[Amount]) add up?",
+      "options": [
+        { "label": "Every value in the table's Amount column", "correct": true },
+        { "label": "Only the first Amount" },
+        { "label": "A cell named Amount on another sheet" },
+        { "label": "Nothing; it causes an error" }
+      ],
+      "explanation": "Table[Column] refers to the whole column of the table, including rows added later."
+    },
+    {
+      "skill": "excel.charts.basic",
+      "prompt": "Which chart type best shows how a total budget is split among four categories?",
+      "options": [{ "label": "Pie chart", "correct": true }, { "label": "Line chart" }, { "label": "Scatter chart" }, { "label": "Stock chart" }],
+      "explanation": "Pie (or a single stacked bar) shows parts of a whole. Line charts show change over time."
+    },
+    {
+      "skill": "excel.charts.basic",
+      "prompt": "Which chart type is best for showing monthly volunteer hours over a year?",
+      "options": [{ "label": "Line chart", "correct": true }, { "label": "Pie chart" }, { "label": "Doughnut chart" }, { "label": "Radar chart" }],
+      "explanation": "Line (or column) charts show how a value changes over time."
+    },
+    {
+      "skill": "excel.formulas.lookup",
+      "prompt": "What does =XLOOKUP(\"D102\", A2:A4, C2:C4) return?",
+      "data": { "cols": ["A", "B", "C"], "firstRow": 1, "rows": [["Donor ID", "Name", "Total"], ["D101", "Ana", "250"], ["D102", "Ben", "75"], ["D103", "Cy", "1200"]] },
+      "options": [{ "label": "75", "correct": true }, { "label": "Ben" }, { "label": "250" }, { "label": "#N/A" }],
+      "explanation": "XLOOKUP finds D102 in A2:A4 and returns the matching value from C2:C4."
+    },
+    {
+      "skill": "excel.formulas.lookup",
+      "prompt": "Using the same list, =VLOOKUP(\"D104\", A2:C4, 3, FALSE) looks for an ID that isn't there. What does it return?",
+      "data": { "cols": ["A", "B", "C"], "firstRow": 1, "rows": [["Donor ID", "Name", "Total"], ["D101", "Ana", "250"], ["D102", "Ben", "75"], ["D103", "Cy", "1200"]] },
+      "options": [{ "label": "#N/A", "correct": true }, { "label": "0" }, { "label": "1200" }, { "label": "A blank cell" }],
+      "explanation": "With an exact match (FALSE), a missing value returns #N/A. Wrap it in IFNA to show a friendlier message."
+    },
+    {
+      "skill": "excel.formulas.lookup",
+      "prompt": "In =VLOOKUP(E2, A2:C100, 3, FALSE), what does FALSE mean?",
+      "options": [
+        { "label": "Find an exact match only", "correct": true },
+        { "label": "Return text instead of numbers" },
+        { "label": "Search from the bottom up" },
+        { "label": "Ignore blank cells" }
+      ],
+      "explanation": "FALSE (or 0) means exact match. TRUE means approximate match, which needs sorted data."
+    },
+    {
+      "skill": "excel.data.pivot",
+      "prompt": "You have 5,000 donation rows with Date, Program and Amount. What's the fastest way to see the total amount for each program?",
+      "options": [
+        { "label": "A PivotTable with Program in Rows and Amount in Values", "correct": true },
+        { "label": "Sort by Program and add each group by hand" },
+        { "label": "A line chart" },
+        { "label": "Conditional formatting" }
+      ],
+      "explanation": "PivotTables summarize large lists in seconds and can be rearranged by dragging fields."
+    },
+    {
+      "skill": "excel.data.pivot",
+      "prompt": "You added new rows to a PivotTable's source data, but the PivotTable totals didn't change. What should you do first?",
+      "options": [
+        { "label": "Refresh the PivotTable", "correct": true },
+        { "label": "Retype the data" },
+        { "label": "Save the file as .csv" },
+        { "label": "Turn on Wrap Text" }
+      ],
+      "explanation": "PivotTables don't update on their own; use Refresh. If the rows are outside the source range, update the data source (or use a Table as the source)."
+    },
+    {
+      "skill": "excel.data.pivot",
+      "prompt": "A PivotTable shows \"Count of Amount\" but you want the total dollars. What do you change?",
+      "options": [
+        { "label": "Value Field Settings → Sum", "correct": true },
+        { "label": "Move Amount to the Filters area" },
+        { "label": "Sort the column" },
+        { "label": "Change the number format to Currency" }
+      ],
+      "explanation": "Value Field Settings controls how the field is summarized (Sum, Count, Average…)."
+    },
+    {
+      "skill": "excel.data.clean",
+      "prompt": "Names imported from another system have extra spaces, like \"  Ana   Lopez \". Which function removes the extra spaces?",
+      "options": [{ "label": "TRIM", "correct": true }, { "label": "CLEAN" }, { "label": "PROPER" }, { "label": "LEFT" }],
+      "explanation": "TRIM removes leading/trailing spaces and reduces repeated spaces between words to one."
+    },
+    {
+      "skill": "excel.data.clean",
+      "prompt": "Column A contains names like \"Lopez, Ana\". What's a quick built-in way to split them into last-name and first-name columns?",
+      "options": [
+        { "label": "Data → Text to Columns, using the comma as the delimiter", "correct": true },
+        { "label": "Merge & Center" },
+        { "label": "Wrap Text" },
+        { "label": "Sort A to Z" }
+      ],
+      "explanation": "Text to Columns splits on a delimiter. Flash Fill or TEXTSPLIT can also do this."
+    },
+    {
+      "skill": "excel.data.clean",
+      "prompt": "You want to remove repeated email addresses from a contact list. Which built-in tool does this?",
+      "options": [
+        { "label": "Data → Remove Duplicates", "correct": true },
+        { "label": "Find & Replace" },
+        { "label": "Freeze Panes" },
+        { "label": "Spelling" }
+      ],
+      "explanation": "Remove Duplicates deletes repeated rows based on the columns you choose. Work on a copy first."
+    }
+  ]
+}
