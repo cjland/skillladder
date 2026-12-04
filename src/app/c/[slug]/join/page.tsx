@@ -28,19 +28,26 @@ async function Join({ params }: PageProps<"/c/[slug]/join">) {
   }
   if (ctx.kind === "not_found") notFound();
   if (!ctx.user) redirect(`/c/${slug}/login`);
-  if (ctx.enrollment) redirect(`/c/${slug}/me`);
+  if (ctx.enrollment?.consentAt) redirect(`/c/${slug}/me`);
 
   const { cohort, jobFunctions } = ctx.data;
+  const invited = Boolean(ctx.enrollment); // added by an admin; just needs to finish the profile
   return (
     <CardPage
-      title={`Join ${cohort.name}`}
-      subtitle={`Signed in as ${ctx.user.email}. Tell us a little about your role in this program.`}
+      title={invited ? `Welcome, ${ctx.user.firstName}!` : `Join ${cohort.name}`}
+      subtitle={
+        invited
+          ? `You've been added to ${cohort.name}. Confirm a couple of details and you're ready for your Skills Assessment.`
+          : `Signed in as ${ctx.user.email}. Tell us a little about your role in this program.`
+      }
     >
-      {isCohortOpen(cohort.status) ? (
+      {invited || isCohortOpen(cohort.status) ? (
         <JoinForm
           cohortSlug={slug}
           jobFunctions={jobFunctions.map((j) => ({ id: j.id, name: j.name }))}
           visibilityNotice={cohort.visibilityNotice}
+          defaults={{ jobFunctionId: ctx.enrollment?.jobFunctionId, title: ctx.enrollment?.title }}
+          submitLabel={invited ? "Continue" : "Join this program"}
         />
       ) : (
         <Notice tone="warn">Registration for this program isn&apos;t open right now.</Notice>

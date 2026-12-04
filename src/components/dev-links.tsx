@@ -13,11 +13,11 @@ const STATIC_LINKS: { href: string; label: string; note: string }[] = [
   { href: "/admin", label: "/admin", note: "Admin console" },
   { href: "/c/demo", label: "/c/demo", note: "Seeded demo cohort registration page" },
   { href: "/c/demo/login", label: "/c/demo/login", note: "Demo cohort sign-in" },
-  { href: "/c/demo/forgot", label: "/c/demo/forgot", note: "Forgot password (reset link shown on screen while email isn't set up)" },
   { href: "/c/demo/me", label: "/c/demo/me", note: "Learner home (requires sign-in)" },
   { href: "/c/demo/assess", label: "/c/demo/assess", note: "Skills Assessment (requires sign-in)" },
   { href: "/c/demo/assess/results", label: "/c/demo/assess/results", note: "Skills Assessment results (has a Retake button in ERROR_MODE)" },
-  { href: "/admin/login", label: "/admin/login", note: "Admin sign-in (super_admin only)" },
+  { href: "/admin/login", label: "/admin/login", note: "Admin sign-in (super_admin only, emailed code)" },
+  { href: "/admin/people", label: "/admin/people", note: "Add people and send invites" },
   { href: "/c/this-cohort-does-not-exist", label: "/c/(unknown)", note: "Test the 'program not found' page" },
 ];
 

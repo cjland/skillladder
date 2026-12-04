@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loadAdminContext } from "@/lib/admin";
 import { ErrorPanel } from "@/components/error-panel";
@@ -58,6 +59,17 @@ async function AdminGate() {
       <AdminHeader email={ctx.user.email} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
         <h1 className="text-3xl font-bold text-sl-navy">Welcome, {ctx.user.firstName}</h1>
+        <Link
+          href="/admin/people"
+          className="mt-8 flex items-center justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:border-sl-blue"
+        >
+          <span>
+            <span className="block text-lg font-semibold text-slate-900">People</span>
+            <span className="text-sm text-slate-600">Add people to a cohort, send invites, and see who has taken the assessment.</span>
+          </span>
+          <span className="text-2xl text-sl-blue" aria-hidden>→</span>
+        </Link>
+
         <EmailCard email={ctx.user.email} />
 
         <h2 className="mt-10 text-lg font-semibold text-sl-navy">Coming next</h2>

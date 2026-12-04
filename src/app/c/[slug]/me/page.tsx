@@ -42,7 +42,7 @@ async function Me({ params, searchParams }: PageProps<"/c/[slug]/me">) {
   }
   if (ctx.kind === "not_found") notFound();
   if (!ctx.user) redirect(`/c/${slug}/login`);
-  if (!ctx.enrollment) redirect(`/c/${slug}/join`);
+  if (!ctx.enrollment || !ctx.enrollment.consentAt) redirect(`/c/${slug}/join`);
 
   const { user, enrollment } = ctx;
   const level = enrollment.placedLevelName ?? enrollment.suggestedLevelName;

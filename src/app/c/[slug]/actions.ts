@@ -1,13 +1,11 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { hashPassword } from "@/lib/password";
 import { AppError, reportError, type ErrorInfo } from "@/lib/errors";
 import { isValidSlug } from "@/lib/cohorts";
-import { createSession } from "@/lib/session";
+import { CODE_MINUTES, createAndSendCode } from "@/lib/login-codes";
 
 export type RegisterState = {
   ok: boolean;
@@ -15,6 +13,10 @@ export type RegisterState = {
   errors?: Partial<Record<string, string>>;
   error?: ErrorInfo; // unexpected failure; includes debug details when ERROR_MODE is on
   values?: Record<string, string>; // echo back so the form isn't wiped on error
+  // After success: confirm the email with a sign-in code.
+  email?: string;
+  devCode?: string;
+  sentNotice?: string;
 };
 
 const RegisterSchema = z.object({
@@ -22,10 +24,6 @@ const RegisterSchema = z.object({
   firstName: z.string().trim().min(1, "Please enter your first name").max(80, "Too long"),
   lastName: z.string().trim().min(1, "Please enter your last name").max(80, "Too long"),
   email: z.string().trim().toLowerCase().max(254).email("Please enter a valid email"),
-  password: z
-    .string()
-    .min(8, "Use at least 8 characters")
-    .max(200, "That password is too long"),
   jobFunctionId: z.string().uuid("Please choose your job function"),
   title: z.string().trim().max(120, "Keep this under 120 characters").optional(),
   consent: z.literal("on", { message: "Please confirm you've read this" }),
@@ -115,7 +113,6 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
           email: input.email,
           firstName: input.firstName,
           lastName: input.lastName,
-          passwordHash: await hashPassword(input.password),
         })
         .returning({ id: schema.users.id });
       userId = user.id;
@@ -160,8 +157,21 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
       .values({ cohortId: cohort.id, enrollmentId, type: "registered" })
       .catch((err) => reportError("register-event-log", err, { enrollmentId }));
 
-    // Sign them in. If this fails the account still exists; they can sign in manually.
-    await createSession(userId).catch((err) => reportError("register-create-session", err));
+    // Confirm the email with a sign-in code (no passwords).
+    const sent = await createAndSendCode({
+      userId,
+      email: input.email,
+      firstName: input.firstName,
+      cohortSlug: cohort.slug,
+      cohortName: cohort.name,
+    });
+    return {
+      ok: true,
+      email: input.email,
+      devCode: sent.devCode,
+      error: sent.delivered ? undefined : sent.error,
+      sentNotice: `Almost done! We sent a 6-digit code to ${input.email} to confirm it's you. It expires in ${CODE_MINUTES} minutes.`,
+    };
   } catch (err) {
     const info = reportError("register-action", err, {
       cohortSlug: input.cohortSlug,
@@ -169,5 +179,4 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
     });
     return { ok: false, error: info, values };
   }
-  redirect(`/c/${input.cohortSlug}/me?welcome=1`);
 }

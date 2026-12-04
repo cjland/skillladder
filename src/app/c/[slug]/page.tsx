@@ -51,15 +51,17 @@ async function CohortLanding({ params }: { params: Promise<{ slug: string }> }) 
       {user ? (
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900">Welcome back, {user.firstName}</h2>
-          {enrollment ? (
+          {enrollment?.consentAt ? (
             <Link href={`/c/${cohort.slug}/me`} className={primaryLink}>
               Go to your home page
             </Link>
           ) : (
             <>
-              <p className="mt-2 text-slate-600">You&apos;re signed in but haven&apos;t joined this program yet.</p>
+              <p className="mt-2 text-slate-600">
+                {enrollment ? "Finish your profile to get started." : "You’re signed in but haven’t joined this program yet."}
+              </p>
               <Link href={`/c/${cohort.slug}/join`} className={primaryLink}>
-                Join this program
+                {enrollment ? "Finish my profile" : "Join this program"}
               </Link>
             </>
           )}

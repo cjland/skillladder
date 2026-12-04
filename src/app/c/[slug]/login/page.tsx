@@ -26,11 +26,12 @@ async function Login({ params, searchParams }: PageProps<"/c/[slug]/login">) {
     );
   }
   if (ctx.kind === "not_found") notFound();
-  if (ctx.user) redirect(ctx.enrollment ? `/c/${slug}/me` : `/c/${slug}/join`);
+  if (ctx.user) redirect(ctx.enrollment?.consentAt ? `/c/${slug}/me` : `/c/${slug}/join`);
+  const email = typeof sp.email === "string" ? sp.email.slice(0, 254) : undefined;
 
   return (
     <CardPage title="Sign in" subtitle={ctx.data.cohort.name}>
-      <LoginForm cohortSlug={slug} signedOut={sp.signedOut === "1"} />
+      <LoginForm cohortSlug={slug} signedOut={sp.signedOut === "1"} initialEmail={email} />
     </CardPage>
   );
 }

@@ -89,6 +89,9 @@ CREATE TABLE "enrollments" (
 	"placed_level_id" uuid,
 	"group_id" uuid,
 	"consent_at" timestamp with time zone,
+	"invited_at" timestamp with time zone,
+	"invited_by" uuid,
+	"invite_sent_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
@@ -125,6 +128,17 @@ CREATE TABLE "levels" (
 	"subject_id" uuid NOT NULL,
 	"name" text NOT NULL,
 	"rank" integer NOT NULL
+);
+
+CREATE TABLE "login_codes" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"code_hash" text NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"used_at" timestamp with time zone,
+	"cohort_slug" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE "organizations" (
@@ -247,6 +261,7 @@ CREATE TABLE "users" (
 	"last_name" text NOT NULL,
 	"password_hash" text,
 	"platform_role" "platform_role" DEFAULT 'user' NOT NULL,
+	"last_login_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "users_email_unique" UNIQUE("email")
 );
@@ -270,6 +285,7 @@ ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_job_function_id_job_functi
 ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_suggested_level_id_levels_id_fk" FOREIGN KEY ("suggested_level_id") REFERENCES "public"."levels"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_placed_level_id_levels_id_fk" FOREIGN KEY ("placed_level_id") REFERENCES "public"."levels"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_group_id_class_groups_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."class_groups"("id") ON DELETE set null ON UPDATE no action;
+ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_invited_by_users_id_fk" FOREIGN KEY ("invited_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
 ALTER TABLE "events" ADD CONSTRAINT "events_cohort_id_cohorts_id_fk" FOREIGN KEY ("cohort_id") REFERENCES "public"."cohorts"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "events" ADD CONSTRAINT "events_enrollment_id_enrollments_id_fk" FOREIGN KEY ("enrollment_id") REFERENCES "public"."enrollments"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "events" ADD CONSTRAINT "events_skill_id_skills_id_fk" FOREIGN KEY ("skill_id") REFERENCES "public"."skills"("id") ON DELETE no action ON UPDATE no action;
@@ -278,6 +294,7 @@ ALTER TABLE "feedback" ADD CONSTRAINT "feedback_session_id_class_sessions_id_fk"
 ALTER TABLE "feedback" ADD CONSTRAINT "feedback_enrollment_id_enrollments_id_fk" FOREIGN KEY ("enrollment_id") REFERENCES "public"."enrollments"("id") ON DELETE set null ON UPDATE no action;
 ALTER TABLE "job_functions" ADD CONSTRAINT "job_functions_cohort_id_cohorts_id_fk" FOREIGN KEY ("cohort_id") REFERENCES "public"."cohorts"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "levels" ADD CONSTRAINT "levels_subject_id_subjects_id_fk" FOREIGN KEY ("subject_id") REFERENCES "public"."subjects"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "login_codes" ADD CONSTRAINT "login_codes_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "password_reset_tokens" ADD CONSTRAINT "password_reset_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "question_options" ADD CONSTRAINT "question_options_question_id_questions_id_fk" FOREIGN KEY ("question_id") REFERENCES "public"."questions"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "questions" ADD CONSTRAINT "questions_subject_id_subjects_id_fk" FOREIGN KEY ("subject_id") REFERENCES "public"."subjects"("id") ON DELETE cascade ON UPDATE no action;
@@ -301,6 +318,7 @@ CREATE UNIQUE INDEX "enrollments_user_cohort" ON "enrollments" USING btree ("use
 CREATE INDEX "enrollments_cohort" ON "enrollments" USING btree ("cohort_id");
 CREATE INDEX "events_cohort_type" ON "events" USING btree ("cohort_id","type");
 CREATE UNIQUE INDEX "levels_subject_rank" ON "levels" USING btree ("subject_id","rank");
+CREATE INDEX "login_codes_user_time" ON "login_codes" USING btree ("user_id","created_at");
 CREATE INDEX "questions_skill" ON "questions" USING btree ("skill_id");
 CREATE UNIQUE INDEX "responses_attempt_question" ON "responses" USING btree ("attempt_id","question_id");
 CREATE UNIQUE INDEX "skills_subject_code" ON "skills" USING btree ("subject_id","code");

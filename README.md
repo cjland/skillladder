@@ -12,10 +12,11 @@ or any other tool is just a different skill map in the database.
 |---|---|---|
 | `/` | Anyone | Generic page: "use the link your organization gave you" |
 | `/c/{cohort-slug}` | Learners | Branded cohort page: register (signs you in) |
-| `/c/{slug}/login`, `/forgot`, `/reset/{token}` | Learners | Sign in, forgot password, set new password |
-| `/c/{slug}/join` | Existing users | Join another cohort with the same account |
+| `/c/{slug}/login` | Learners | Sign in with an emailed 6-digit code (`?email=` pre-fills it, used by invites) |
+| `/c/{slug}/join` | Existing / invited users | Join another cohort, or finish an invited profile (job function + consent) |
 | `/c/{slug}/me` | Learners | Learner home: progress steps and profile |
-| `/admin`, `/admin/login` | Super admins | Admin console (role-protected) |
+| `/admin`, `/admin/login` | Super admins | Admin console (role-protected, code sign-in) |
+| `/admin/people` | Super admins | Add people (one or a pasted list), email invites, see status, resend |
 
 ### Data model (`src/db/schema.ts`)
 
@@ -42,6 +43,7 @@ down with Postgres row-level security — per cohort.
 4. Paste and run `setup/03-auth.sql` (sign-in tables; safe to re-run, and upgrades databases created before sign-in existed).
 5. Paste and run `setup/04-assessment.sql`, then `setup/06-adaptive.sql`, then `setup/question-bank.sql`
    (Skills Assessment; all safe to re-run). Re-run `question-bank.sql` whenever the questions change.
+   Then run `setup/07-codes-invites.sql` (email-code sign-in and invitations).
 6. Register at `/c/demo`, then make yourself an admin in the SQL Editor:
    `UPDATE users SET platform_role = 'super_admin' WHERE email = 'you@example.org';`
 7. Check `https://<your-app>/api/health` — with `ERROR_MODE=on` it lists missing tables and row counts.
@@ -79,15 +81,28 @@ run `npm run gen:questions` (validates: exactly one correct answer, known skill 
 `setup/question-bank.sql` in Neon. Questions are matched by prompt: new prompts are added, removed ones are
 retired (never deleted, so past answers stay intact). Another subject (e.g. Claude) = another JSON file.
 
-## Sign-in
+## Sign-in (no passwords)
 
-- Email + password (scrypt hashes). Sessions are random tokens in an httpOnly cookie; the database stores only
-  a SHA-256 hash (`user_sessions`), 30-day expiry.
-- Rate limiting via `auth_attempts`: 8 failed sign-ins per email / 30 per IP in 15 minutes; 3 reset requests per email.
-- Password reset links are single-use, expire in 60 minutes, and sign out other devices.
-- Forgot-password gives the same answer whether or not the email exists.
-- Email: see **Email (Amazon SES)** below. Until it's configured, with `ERROR_MODE=on` the reset link is shown on screen.
+- Everyone signs in with their email and a **6-digit code** sent by email (`src/lib/login-codes.ts`).
+  Codes expire in 10 minutes, are single-use, allow 5 tries each, and only a hash is stored.
+- Rate limits (`auth_attempts`): 5 code requests per email / 30 per IP, and 10 wrong codes per email /
+  50 per IP, per 15 minutes.
+- Self-registration on a cohort link asks for name, email, job function, title and consent, then confirms
+  the email with a code. Learner sign-in tells people when an email isn't registered (with a link to create a
+  profile); admin sign-in never reveals whether an email exists.
+- Sessions: random token in an httpOnly cookie, SHA-256 hash in `user_sessions`, 30 days.
+- With `ERROR_MODE=on`, if an email can't be sent the code is shown on screen so you can still test.
 - Admin access = `users.platform_role = 'super_admin'`.
+
+## Invitations
+
+`/admin/people`: choose a cohort, role (learner / instructor / org admin) and optional job function, then
+**add one person** or **paste a list** (one per line: `First, Last, email`, tab-separated from Excel, or
+`First Last <email>`; up to 200 at a time). Each person gets an account (reused if they already have one)
+and an enrollment, and, if ticked, an invite email linking to `/c/{slug}/login?email=…`. On first sign-in they
+confirm their job function and the privacy notice, then land on their home page with **Start the assessment**.
+The list shows status (Invited → Signed in → Profile done → Assessment in progress → Assessment done · level)
+with **Resend invite** for anyone who hasn't finished signing up.
 
 ## Email (Amazon SES)
 
@@ -159,7 +174,8 @@ npm run dev                    # http://localhost:3000/c/demo
 
 - [x] Schema: subjects/skills, orgs/cohorts, enrollments, assessments, sessions, feedback, events
 - [x] Branded cohort page with registration (profile + consent)
-- [x] Sign in, sessions, password reset (email via Resend once configured)
+- [x] Sign in with emailed codes (no passwords), sessions, rate limits
+- [x] Admin invitations: one or many, invite emails, status list, resend
 - [x] Skills Assessment: getting started, comfort check, adaptive scenario questions → suggested level
 - [ ] Admin: orgs, branding, cohorts, job functions
 - [ ] Placement: groups by level × job function, manual overrides

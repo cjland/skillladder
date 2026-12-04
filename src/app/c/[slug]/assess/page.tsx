@@ -38,7 +38,7 @@ async function Intro({ params, searchParams }: PageProps<"/c/[slug]/assess">) {
   if (ctx.kind === "error") return <Wrap><ErrorPanel info={ctx.info} /></Wrap>;
   if (ctx.kind === "not_found") notFound();
   if (!ctx.user) redirect(`/c/${slug}/login`);
-  if (!ctx.enrollment) redirect(`/c/${slug}/join`);
+  if (!ctx.enrollment || !ctx.enrollment.consentAt) redirect(`/c/${slug}/join`);
   if ("error" in r && r.error) return <Wrap><ErrorPanel info={r.error} /></Wrap>;
   if (!("attempt" in r)) return null;
 

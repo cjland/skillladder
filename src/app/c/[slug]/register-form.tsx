@@ -5,6 +5,7 @@ import Link from "next/link";
 import { register, type RegisterState } from "./actions";
 import { ErrorPanel } from "@/components/error-panel";
 import { Field, Notice, buttonClass, inputClass } from "@/components/form";
+import { CodeStep } from "@/components/auth-forms";
 
 const initialState: RegisterState = { ok: false };
 
@@ -21,6 +22,18 @@ export function RegisterForm({
   const e = state.errors ?? {};
   const v = state.values ?? {};
   const accountExists = Boolean(e.email?.includes("already exists"));
+
+  if (state.ok && state.email) {
+    return (
+      <CodeStep
+        cohortSlug={cohortSlug}
+        email={state.email}
+        notice={state.sentNotice}
+        devCode={state.devCode}
+        sendError={state.error}
+      />
+    );
+  }
 
   return (
     <form action={formAction} className="grid gap-5 sm:grid-cols-2">
@@ -42,20 +55,11 @@ export function RegisterForm({
             <Link href={`/c/${cohortSlug}/login`} className="font-medium text-[var(--brand)] underline">
               Sign in
             </Link>{" "}
-            or{" "}
-            <Link href={`/c/${cohortSlug}/forgot`} className="font-medium text-[var(--brand)] underline">
-              reset your password
-            </Link>
-            .
+            with a code instead.
           </p>
         ) : null}
       </div>
 
-      <div className="sm:col-span-2">
-        <Field label="Password (at least 8 characters)" name="password" error={e.password}>
-          <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} className={inputClass} required />
-        </Field>
-      </div>
 
       <Field label="Job function" name="jobFunctionId" error={e.jobFunctionId}>
         <select id="jobFunctionId" name="jobFunctionId" className={inputClass} required defaultValue={v.jobFunctionId ?? ""}>

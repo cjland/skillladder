@@ -5,8 +5,10 @@ import { reportError } from "@/lib/errors";
 
 const WINDOW_MIN = 15;
 const LIMITS = {
-  login: { perEmail: 8, perIp: 30 },
-  reset_request: { perEmail: 3, perIp: 10 },
+  login: { perEmail: 8, perIp: 30 }, // failed sign-ins (legacy password)
+  reset_request: { perEmail: 3, perIp: 10 }, // legacy
+  code_request: { perEmail: 5, perIp: 30 }, // sign-in codes sent
+  code_verify: { perEmail: 10, perIp: 50 }, // wrong codes entered
 } as const;
 
 type Kind = keyof typeof LIMITS;
@@ -22,8 +24,8 @@ export async function isRateLimited(kind: Kind, email: string, ip: string | null
       .where(
         and(
           eq(schema.authAttempts.kind, kind),
-          // reset requests count whether or not the email exists
-          kind === "login" ? eq(schema.authAttempts.success, false) : undefined,
+          // requests count whether or not they succeed; sign-in/verify count failures only
+          kind === "login" || kind === "code_verify" ? eq(schema.authAttempts.success, false) : undefined,
           gt(schema.authAttempts.createdAt, since),
           extra,
         ),

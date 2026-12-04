@@ -23,7 +23,11 @@ async function AdminLogin({ searchParams }: PageProps<"/admin/login">) {
 
   return (
     <CardPage title="Admin sign in" subtitle="For SkillLadder administrators.">
-      <LoginForm cohortSlug="" signedOut={sp.signedOut === "1"} />
+      <LoginForm
+        cohortSlug=""
+        signedOut={sp.signedOut === "1"}
+        initialEmail={typeof sp.email === "string" ? sp.email.slice(0, 254) : undefined}
+      />
     </CardPage>
   );
 }

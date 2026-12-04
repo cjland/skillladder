@@ -232,10 +232,29 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(), // stored lower-cased
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
-  passwordHash: text("password_hash"),
+  passwordHash: text("password_hash"), // legacy; sign-in now uses emailed codes
   platformRole: platformRole("platform_role").notNull().default("user"),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+/** One-time 6-digit sign-in codes sent by email. Only a hash of the code is stored. */
+export const loginCodes = pgTable(
+  "login_codes",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    cohortSlug: text("cohort_slug"), // where they were signing in (for redirects); null = admin
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_codes_user_time").on(t.userId, t.createdAt)],
+);
 
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: id(),
@@ -316,6 +335,10 @@ export const enrollments = pgTable(
     }),
     // Learner acknowledged that the org admin can see their results.
     consentAt: timestamp("consent_at", { withTimezone: true }),
+    // Invitations sent by an admin (null for people who signed up from the cohort link).
+    invitedAt: timestamp("invited_at", { withTimezone: true }),
+    invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+    inviteSentAt: timestamp("invite_sent_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
