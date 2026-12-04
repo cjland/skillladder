@@ -19,6 +19,7 @@ or any other tool is just a different skill map in the database.
 | `/admin/cohorts` | Super Admins | Create cohorts (new or existing organization, brand color, logo, link, job functions), change status |
 | `/admin/people` | Super Admins | Add people (one or a pasted list), email invites, see status, resend |
 | `/admin/people/{id}` | Super Admins | Make/remove Super Admin, cohort role, assessment details, reset assessment, remove from cohort, delete person |
+| `/admin/admins` | Super Admins | **Admin** tab: list, add and remove Super Admins; email delivery test |
 | `/admin/questions` | Super Admins | Every question (part, level, skill, options with the correct one, answer stats) and which cohorts use it |
 | `/admin/results` | Super Admins | Dashboard, every learner's scores, CSV export, sample records |
 

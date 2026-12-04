@@ -4,8 +4,6 @@ import { redirect } from "next/navigation";
 import { loadAdminContext } from "@/lib/admin";
 import { ErrorPanel } from "@/components/error-panel";
 import { AdminHeader } from "./admin-header";
-import { TestEmailForm } from "./test-email-form";
-import { emailConfigStatus } from "@/lib/email";
 
 /** Admin console. Only super admins get past the gate. */
 export default function AdminHome() {
@@ -46,64 +44,20 @@ async function AdminGate() {
     );
   }
 
-  const planned = [
-    "Groups: form the classes from placements (level × job function), manual moves",
-    "Sessions: schedule, skills covered, QR codes, attendance, post-class ratings",
-    "Organization admin dashboard",
-    "Question editor in the browser (any subject: Excel, Claude, ...)",
-    "Grant report export: pre/post progress, attendance, satisfaction",
-  ];
   return (
     <>
       <AdminHeader email={ctx.user.email} />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
         <h1 className="text-3xl font-bold text-sl-navy">Welcome, {ctx.user.firstName}</h1>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <HomeCard href="/admin/cohorts" title="Cohorts" text="Create cohorts and organizations, set their link and status." />
           <HomeCard href="/admin/people" title="People" text="Invite people, manage Super Admins, roles and assessments." />
           <HomeCard href="/admin/questions" title="Questions" text="Every assessment question, its level and skill, and which cohorts use it." />
           <HomeCard href="/admin/results" title="Results" text="Dashboard, every score, CSV export and sample records." />
+          <HomeCard href="/admin/admins" title="Admin" text="Add or remove Super Admins; check email delivery." />
         </div>
-
-        <EmailCard email={ctx.user.email} />
-
-        <h2 className="mt-10 text-lg font-semibold text-sl-navy">Coming next</h2>
-        <ul className="mt-3 space-y-2">
-          {planned.map((p) => (
-            <li key={p} className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-700">
-              {p}
-            </li>
-          ))}
-        </ul>
       </main>
     </>
-  );
-}
-
-function EmailCard({ email }: { email: string }) {
-  const cfg = emailConfigStatus();
-  const rows: [string, string][] = [
-    ["Provider", cfg.provider === "none" ? "Not configured" : cfg.provider.toUpperCase()],
-    ["EMAIL_FROM", cfg.EMAIL_FROM],
-    ["SES_REGION", cfg.SES_REGION],
-    ["SES_ACCESS_KEY_ID", cfg.SES_ACCESS_KEY_ID],
-    ["SES_SECRET_ACCESS_KEY", cfg.SES_SECRET_ACCESS_KEY],
-  ];
-  return (
-    <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="font-semibold text-slate-900">Email delivery</h2>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="font-mono text-slate-500">{k}</dt>
-            <dd className={v === "missing" || v === "Not configured" || v.startsWith("INVALID") ? "font-medium text-red-600" : "text-slate-900"}>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-5">
-        <TestEmailForm defaultTo={email} />
-      </div>
-    </section>
   );
 }
 

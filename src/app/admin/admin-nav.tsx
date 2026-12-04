@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/admin/people", label: "People" },
   { href: "/admin/questions", label: "Questions" },
   { href: "/admin/results", label: "Results" },
+  { href: "/admin/admins", label: "Admin" },
 ];
 
 /** Top menu: colored hover highlight, current page stays highlighted. */

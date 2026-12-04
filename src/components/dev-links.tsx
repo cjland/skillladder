@@ -21,6 +21,7 @@ const STATIC_LINKS: { href: string; label: string; note: string }[] = [
   { href: "/admin/people", label: "/admin/people", note: "People: invite, Super Admins, roles" },
   { href: "/admin/questions", label: "/admin/questions", note: "Every question and which cohorts use it" },
   { href: "/admin/results", label: "/admin/results", note: "Dashboard, scores, CSV, sample records" },
+  { href: "/admin/admins", label: "/admin/admins", note: "Super Admins + email delivery test" },
   { href: "/c/this-cohort-does-not-exist", label: "/c/(unknown)", note: "Test the 'program not found' page" },
 ];
 
