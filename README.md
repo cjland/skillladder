@@ -66,7 +66,12 @@ Rules live in `src/lib/scoring.ts` (`ADAPTIVE`), tested in isolation. Progress s
 rotate through skills so one person doesn't get two questions on the same skill in a row.
 Results: strengths (skills answered right) and "what we'll work on" (the placement level's skills plus any
 missed skills below it). The level name is shown to learners only if `cohorts.show_level_to_learner` is on.
-With `ERROR_MODE=on`, the results page has a **Retake my assessment** button for testing.
+With `ERROR_MODE=on`, the results page also shows a **test-mode section** (hidden from learners): suggested
+class, comfort total, starting level, pass/fail per level, every scenario question with their answer and the
+correct one, comfort and getting-started answers, and a draft 3-class content plan (missed skills first, quick
+review of lower-level misses, practice files matched to what they use Excel for, instructor notes). Content rules
+live in `src/lib/test-insights.ts`; they'll later be driven by cohort-wide results. There's also a
+**Retake my assessment** button for testing.
 
 **Editing questions:** edit `setup/question-bank/excel.json` (sections: `profile`, `comfort`, `knowledge`),
 run `npm run gen:questions` (validates: exactly one correct answer, known skill codes, no duplicates), then run

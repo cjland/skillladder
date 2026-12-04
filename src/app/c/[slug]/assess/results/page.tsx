@@ -5,6 +5,7 @@ import { loadCohortContext } from "@/lib/cohort-page";
 import { getPlacementAttempt, summarizeForLearner, type AssessmentResult } from "@/lib/assessment";
 import { isErrorMode, reportError } from "@/lib/errors";
 import { resetMyAssessment } from "../actions";
+import { TestInsights } from "./test-insights";
 import { ErrorPanel } from "@/components/error-panel";
 import { Notice } from "@/components/form";
 
@@ -110,6 +111,8 @@ async function Results({ params, searchParams }: PageProps<"/c/[slug]/assess/res
         Back to my home page
       </Link>
 
+      {isErrorMode() ? <TestInsights attemptId={r.attempt.id} result={result} /> : null}
+
       {isErrorMode() ? (
         <form action={resetMyAssessment} className="mt-8 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50 p-4 text-sm text-amber-900">
           <input type="hidden" name="cohortSlug" value={slug} />
@@ -125,5 +128,5 @@ async function Results({ params, searchParams }: PageProps<"/c/[slug]/assess/res
 }
 
 function Main({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">{children}</main>;
+  return <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>;
 }

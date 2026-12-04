@@ -88,6 +88,18 @@ for (const file of files) {
     ...(bank.comfort ?? []).map((c) => c.prompt),
     ...(bank.knowledge ?? []).map((k) => k.prompt),
   ];
+  // Keep display order in sync for questions that already existed.
+  const sorted = [
+    ...(bank.profile ?? []).map((p, i) => [p.prompt, i]),
+    ...(bank.comfort ?? []).map((c, i) => [c.prompt, 50 + i]),
+    ...(bank.knowledge ?? []).map((k, i) => [k.prompt, 100 + i]),
+  ];
+  syncParts.push(
+    `-- Keep display order in sync.\n` +
+      sorted
+        .map(([prompt, sort]) => `UPDATE questions SET sort = ${sort} WHERE prompt = ${q(prompt)} AND subject_id = (SELECT id FROM subjects WHERE slug = ${q(bank.subject)});`)
+        .join("\n"),
+  );
   syncParts.push(`-- Retire ${bank.subject} questions that are no longer in the bank (answers are kept), re-enable the rest.
 UPDATE questions SET active = (prompt IN (${prompts.map(q).join(", ")}))
 WHERE subject_id = (SELECT id FROM subjects WHERE slug = ${q(bank.subject)});`);
