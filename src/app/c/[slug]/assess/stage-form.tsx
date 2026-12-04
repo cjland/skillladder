@@ -58,16 +58,29 @@ export function StageForm({
           <h2 className="font-semibold text-slate-900">How comfortable are you with…</h2>
           <p className="mt-1 text-sm text-slate-600">Be honest — this only helps us pick the right class for you.</p>
 
-          {/* Column headings (wide screens): skill on the left, the 5 choices across the top */}
-          <div
-            className="sticky top-0 z-10 mt-4 hidden grid-cols-[minmax(0,2.2fr)_repeat(5,minmax(0,1fr))] gap-2 border-b border-slate-200 bg-white py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid"
-            aria-hidden
-          >
-            <div className="text-left">Skill</div>
-            {RATING_LABELS.map((l) => (
-              <div key={l}>{l}</div>
-            ))}
+          {/* Column headings (wide screens): skill on the left, the 5 choices across the top,
+              with a wedge that grows from low to high proficiency */}
+          <div className="sticky top-0 z-10 mt-4 hidden border-b border-slate-200 bg-white pb-2 pt-1 md:block" aria-hidden>
+            <div className="grid grid-cols-[minmax(0,2.2fr)_repeat(5,minmax(0,1fr))] gap-2">
+              <div />
+              <div className="col-span-5">
+                <ProficiencyWedge />
+              </div>
+            </div>
+            <div className="mt-1 grid grid-cols-[minmax(0,2.2fr)_repeat(5,minmax(0,1fr))] items-end gap-2 text-center text-xs font-semibold text-slate-600">
+              <div className="text-left uppercase tracking-wide text-slate-500">Skill</div>
+              {RATING_LABELS.map((l, i) => (
+                <div key={l} className="leading-tight">
+                  {l} <span className="whitespace-nowrap text-[var(--brand)]">({i + 1})</span>
+                </div>
+              ))}
+            </div>
           </div>
+
+          {/* Small screens: the list is vertical, so explain the scale in words */}
+          <p className="mt-3 text-sm text-slate-600 md:hidden">
+            1 = Never heard of it … 5 = Could teach others
+          </p>
 
           <ul className="mt-2 divide-y divide-slate-100 md:mt-0">
             {ratings.map((q) => {
@@ -103,10 +116,12 @@ export function StageForm({
                             checked={checked}
                             onChange={() => set(q.id, v)}
                             className="h-4 w-4 accent-[var(--brand)]"
-                            aria-label={`${q.skillName ?? q.prompt}: ${label}`}
+                            aria-label={`${q.skillName ?? q.prompt}: ${label} (${v} of 5)`}
                           />
                           {/* Text label only on small screens; wide screens use the column headings */}
-                          <span className="md:sr-only">{label}</span>
+                          <span className="md:sr-only">
+                            {label} <span className="text-[var(--brand)]">({v})</span>
+                          </span>
                         </label>
                       );
                     })}
@@ -235,6 +250,27 @@ function QuestionInput({
           </label>
         );
       })}
+    </div>
+  );
+}
+
+/** A wedge that grows left to right, shaded from light to the brand color: low → high proficiency. */
+function ProficiencyWedge() {
+  return (
+    <div>
+      <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-4 w-full">
+        <defs>
+          <linearGradient id="sl-wedge" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0%" style={{ stopColor: "#e2e8f0" }} />
+            <stop offset="100%" style={{ stopColor: "var(--brand)" }} />
+          </linearGradient>
+        </defs>
+        <polygon points="0,10 100,0 100,10" fill="url(#sl-wedge)" />
+      </svg>
+      <div className="mt-0.5 flex justify-between text-[11px] font-medium uppercase tracking-wide text-slate-500">
+        <span>Low proficiency</span>
+        <span>High proficiency</span>
+      </div>
     </div>
   );
 }
