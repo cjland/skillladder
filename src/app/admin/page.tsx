@@ -50,7 +50,7 @@ async function AdminGate() {
     "Groups: form the classes from placements (level × job function), manual moves",
     "Sessions: schedule, skills covered, QR codes, attendance, post-class ratings",
     "Organization admin dashboard",
-    "Question bank editor (any subject: Excel, Claude, ...)",
+    "Question editor in the browser (any subject: Excel, Claude, ...)",
     "Grant report export: pre/post progress, attendance, satisfaction",
   ];
   return (
@@ -58,9 +58,10 @@ async function AdminGate() {
       <AdminHeader email={ctx.user.email} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
         <h1 className="text-3xl font-bold text-sl-navy">Welcome, {ctx.user.firstName}</h1>
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <HomeCard href="/admin/cohorts" title="Cohorts" text="Create cohorts and organizations, set their link and status." />
           <HomeCard href="/admin/people" title="People" text="Invite people, manage Super Admins, roles and assessments." />
+          <HomeCard href="/admin/questions" title="Questions" text="Every assessment question, its level and skill, and which cohorts use it." />
           <HomeCard href="/admin/results" title="Results" text="Dashboard, every score, CSV export and sample records." />
         </div>
 
