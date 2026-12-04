@@ -2,6 +2,7 @@ import "server-only";
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { AssessmentResult } from "@/lib/assessment";
+import { ADAPTIVE, comfortPoints } from "@/lib/scoring";
 
 /**
  * Test-mode insights for one completed assessment: how they answered,
@@ -56,6 +57,8 @@ export type InsightAnswer = {
   chosen: string;
   correctAnswer: string;
   result: "right" | "wrong" | "not_sure";
+  points: number; // 1 right, 0 otherwise
+  levelTally: string; // running score in this level, e.g. "2 of 3"
 };
 
 export async function buildTestInsights(attemptId: string, result: AssessmentResult) {
@@ -80,11 +83,17 @@ export async function buildTestInsights(attemptId: string, result: AssessmentRes
 
   // Scenario answers in the order they were asked (v2), else all knowledge answers (v1).
   const order = adaptive?.asked.map((a) => a.questionId) ?? resp.filter((r) => qById.get(r.questionId)?.kind === "multiple_choice" && qById.get(r.questionId)?.use !== "profile").map((r) => r.questionId);
+  const tally = new Map<string, { right: number; asked: number }>();
   const answers: InsightAnswer[] = order.map((qid, i) => {
     const q = qById.get(qid);
     const r = respByQ.get(qid);
     const skill = q?.skillId ? skillInfo.get(q.skillId) : undefined;
     const correct = opts.find((o) => o.questionId === qid && o.isCorrect);
+    const lvl = skill ? levelName(skill.levelRank) : "—";
+    const t = tally.get(lvl) ?? { right: 0, asked: 0 };
+    t.asked += 1;
+    if (r?.isCorrect) t.right += 1;
+    tally.set(lvl, t);
     return {
       n: i + 1,
       levelName: skill ? levelName(skill.levelRank) : "—",
@@ -93,6 +102,8 @@ export async function buildTestInsights(attemptId: string, result: AssessmentRes
       chosen: r?.optionId ? (optById.get(r.optionId)?.label ?? "?") : "I'm not sure",
       correctAnswer: correct?.label ?? "—",
       result: r?.isCorrect ? "right" : r?.optionId ? "wrong" : "not_sure",
+      points: r?.isCorrect ? 1 : 0,
+      levelTally: `${t.right} of ${t.asked}`,
     };
   });
 
@@ -114,7 +125,23 @@ export async function buildTestInsights(attemptId: string, result: AssessmentRes
   const comfort = resp
     .map((r) => ({ r, q: qById.get(r.questionId) }))
     .filter(({ q, r }) => q?.use === "comfort" && r.ratingValue)
-    .map(({ q, r }) => ({ prompt: q!.prompt, rating: r.ratingValue!, levelName: q?.skillId && skillInfo.get(q.skillId) ? levelName(skillInfo.get(q.skillId)!.levelRank) : "—" }));
+    .sort((a, b) => (a.q!.sort ?? 0) - (b.q!.sort ?? 0))
+    .map(({ q, r }) => ({
+      prompt: q!.prompt,
+      points: comfortPoints(r.ratingValue!), // 0–4
+      levelName: q?.skillId && skillInfo.get(q.skillId) ? levelName(skillInfo.get(q.skillId)!.levelRank) : "—",
+    }));
+  const comfortSum = comfort.reduce((n, c) => n + c.points, 0);
+  const comfortMax = comfort.length * 4;
+  // Thresholds scaled to the number of comfort areas (written for 6 areas / 24 points).
+  const scale = comfort.length / ADAPTIVE.comfortItemsForThresholds || 1;
+  const lowBelow = Math.round(ADAPTIVE.startLowBelow * scale);
+  const highFrom = Math.round(ADAPTIVE.startHighFrom * scale);
+  const comfortBands = [
+    { range: `0–${lowBelow - 1}`, start: "Beginner", applies: comfortSum < lowBelow },
+    { range: `${lowBelow}–${highFrom - 1}`, start: "Intermediate", applies: comfortSum >= lowBelow && comfortSum < highFrom },
+    { range: `${highFrom}–${comfortMax}`, start: "Advanced", applies: comfortSum >= highFrom },
+  ];
 
   // Getting-started answers.
   const profile = resp
@@ -167,8 +194,13 @@ export async function buildTestInsights(attemptId: string, result: AssessmentRes
   if (/browser/i.test(platform)) notes.push("Uses Excel on the web — some features (e.g. parts of PivotTables, Power Query) differ or are missing.");
   if (/never/i.test(usedBefore)) notes.push("Never used Excel — start with a guided tour and consider pairing with a buddy.");
 
+  const totalRight = answers.reduce((n, a) => n + a.points, 0);
+
   return {
-    comfortTotal: adaptive?.comfortTotal ?? null,
+    comfortTotal: comfort.length ? comfortSum : null,
+    comfortMax,
+    comfortBands,
+    totalRight,
     startLevelName: adaptive ? levelName(adaptive.startRank) : null,
     placedName: levelName(placed),
     placedFocus: LEVEL_FOCUS[placed] ?? "",

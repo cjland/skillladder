@@ -20,7 +20,7 @@ export async function TestInsights({ attemptId, result }: { attemptId: string; r
       {/* Placement summary */}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <Stat label="Suggested class" value={data.placedName} strong />
-        <Stat label="Comfort total" value={data.comfortTotal !== null ? `${data.comfortTotal} / ${data.comfort.length * 5}` : "—"} />
+        <Stat label="Comfort total" value={data.comfortTotal !== null ? `${data.comfortTotal} / ${data.comfortMax}` : "—"} />
         <Stat label="Questions started at" value={data.startLevelName ?? "—"} />
       </div>
       <p className="mt-3 text-sm text-slate-700">{data.placedFocus}</p>
@@ -60,6 +60,8 @@ export async function TestInsights({ attemptId, result }: { attemptId: string; r
                 <th className="px-3 py-2">Question</th>
                 <th className="px-3 py-2">Their answer</th>
                 <th className="px-3 py-2">Correct answer</th>
+                <th className="px-3 py-2 text-center">Score</th>
+                <th className="whitespace-nowrap px-3 py-2 text-center">Level tally</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -85,9 +87,22 @@ export async function TestInsights({ attemptId, result }: { attemptId: string; r
                   <td className={"px-3 py-2 text-slate-700 " + (a.correctAnswer.startsWith("=") ? "font-mono text-xs" : "")}>
                     {a.correctAnswer}
                   </td>
+                  <td className="px-3 py-2 text-center font-semibold text-slate-900">{a.points}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-center text-slate-700">
+                    {a.levelName}: {a.levelTally}
+                  </td>
                 </tr>
               ))}
             </tbody>
+            <tfoot className="border-t border-slate-200 bg-slate-50 text-sm">
+              <tr>
+                <td colSpan={5} className="px-3 py-2 text-right font-semibold text-slate-700">
+                  Total right
+                </td>
+                <td className="px-3 py-2 text-center font-bold text-slate-900">{data.totalRight}</td>
+                <td className="px-3 py-2 text-center text-slate-600">of {data.answers.length}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
@@ -96,13 +111,44 @@ export async function TestInsights({ attemptId, result }: { attemptId: string; r
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-slate-200 bg-white p-4">
           <h3 className="font-semibold text-slate-900">Comfort ratings</h3>
-          <ul className="mt-2 space-y-1 text-sm">
-            {data.comfort.map((c) => (
-              <li key={c.prompt} className="flex justify-between gap-3">
-                <span className="text-slate-700">
-                  {c.prompt} <span className="text-xs text-slate-400">({c.levelName})</span>
+          <table className="mt-2 w-full text-sm">
+            <thead className="text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="py-1 text-left font-semibold">Area</th>
+                <th className="whitespace-nowrap py-1 pl-3 text-right font-semibold">Score (0–4)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.comfort.map((c) => (
+                <tr key={c.prompt}>
+                  <td className="py-1.5 pr-3 text-slate-700">
+                    {c.prompt} <span className="text-xs text-slate-400">({c.levelName})</span>
+                  </td>
+                  <td className="py-1.5 text-right font-semibold text-slate-900">{c.points}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="border-t-2 border-slate-300">
+              <tr>
+                <td className="py-1.5 font-semibold text-slate-900">Total</td>
+                <td className="py-1.5 text-right font-bold text-slate-900">
+                  {data.comfortTotal ?? "—"} / {data.comfortMax}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Where questions start</p>
+          <ul className="mt-1 space-y-1 text-sm">
+            {data.comfortBands.map((b) => (
+              <li
+                key={b.start}
+                className={"flex justify-between rounded px-2 py-0.5 " + (b.applies ? "bg-[var(--brand)]/10 font-semibold text-slate-900" : "text-slate-600")}
+              >
+                <span>Total {b.range}</span>
+                <span>
+                  {b.start}
+                  {b.applies ? " ←" : ""}
                 </span>
-                <span className="font-semibold text-slate-900">{c.rating}</span>
               </li>
             ))}
           </ul>

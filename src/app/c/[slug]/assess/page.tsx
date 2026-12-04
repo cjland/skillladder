@@ -53,7 +53,7 @@ async function Intro({ params, searchParams }: PageProps<"/c/[slug]/assess">) {
       </p>
       <ol className="mt-4 list-decimal space-y-1 pl-5 text-slate-700">
         <li><strong>Getting started</strong> — a few questions about you and how you use Excel</li>
-        <li><strong>Your comfort level</strong> — rate 6 areas from 1 to 5</li>
+        <li><strong>Your comfort level</strong> — rate 6 areas from 0 to 4</li>
         <li><strong>Scenario questions</strong> — short &ldquo;what would you do?&rdquo; questions, one at a time, that adjust to you</li>
       </ol>
       <p className="mt-4 text-sm text-slate-500">

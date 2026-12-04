@@ -97,8 +97,10 @@ export function seededShuffle<T>(items: T[], seed: string): T[] {
 
 /**
  * Rules for the one-question-at-a-time part:
- *  - Comfort total sets the starting level (6 ratings, 6–30):
- *      under 15 → start at the lowest level, 24+ → the highest, otherwise the middle.
+ *  - Comfort total sets the starting level. Each area is scored 0–4 ("Never done it" = 0,
+ *    "Could teach it" = 4), so 6 areas total 0–24:
+ *      0–8 → start at the lowest level, 18–24 → the highest, otherwise (9–17) the middle.
+ *    (Ratings are stored 1–5 in the database; points = rating − 1.)
  *  - In a level: after 4 questions, 3+ right = pass, 0–1 right = not passed,
  *    exactly 2 right = 2 more questions, then 4+ of 6 right = pass.
  *  - Pass → move up a level (if there is one not yet tried); not passed → move down.
@@ -110,20 +112,30 @@ export const ADAPTIVE = {
   failFirst: 1,
   maxPerLevel: 6,
   passTotal: 4,
-  // Thresholds on the comfort TOTAL, scaled for 6 items (1–5 each).
-  startLowBelow: 15,
-  startHighFrom: 24,
+  // Thresholds on the comfort POINTS total (0–4 per area), written for 6 areas (0–24).
+  startLowBelow: 9,
+  startHighFrom: 18,
   comfortItemsForThresholds: 6,
 } as const;
 
 export type LevelOutcome = "pass" | "fail";
 
+/** Comfort points for a stored 1–5 rating: 0 ("Never done it") to 4 ("Could teach it"). */
+export function comfortPoints(rating: number): number {
+  return Math.min(4, Math.max(0, Math.round(rating) - 1));
+}
+
+export function comfortTotal(ratings: number[]): number {
+  return ratings.reduce((sum, r) => sum + comfortPoints(r), 0);
+}
+
+/** `ratings` are stored values (1–5); thresholds apply to points (0–4 each). */
 export function startRankFromComfort(ratings: number[], ranks: number[]): number {
   if (!ranks.length) throw new Error("No levels");
   if (ranks.length === 1 || !ratings.length) return ranks[0];
   // Scale the 6-item thresholds to however many comfort items there are.
   const scale = ratings.length / ADAPTIVE.comfortItemsForThresholds;
-  const total = ratings.reduce((a, b) => a + b, 0);
+  const total = comfortTotal(ratings);
   if (total < ADAPTIVE.startLowBelow * scale) return ranks[0];
   if (total >= ADAPTIVE.startHighFrom * scale) return ranks[ranks.length - 1];
   return ranks[Math.floor((ranks.length - 1) / 2)];

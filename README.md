@@ -54,8 +54,9 @@ Later schema changes: `npm run db:push` from a machine with `DATABASE_URL` in `.
 Learner flow: `/c/{slug}/assess` → `/assess/run` → `/assess/results`. Three parts:
 
 1. **Getting started** — used Excel before? how often? Mac or PC? what for? one goal (not scored)
-2. **Your comfort level** — 6 areas rated 1–5 (Never done it … Could teach it), each tied to a skill/level.
-   The total (6–30) sets where questions start: **under 15 → Beginner, 15–23 → Intermediate, 24+ → Advanced**.
+2. **Your comfort level** — 6 areas scored 0–4 (Never done it = 0 … Could teach it = 4), each tied to a skill/level.
+   The total (0–24) sets where questions start: **0–8 → Beginner, 9–17 → Intermediate, 18–24 → Advanced**.
+   (Stored as 1–5 in `responses.rating_value`; points = value − 1.)
 3. **Scenario questions, one at a time** ("If you were asked to…"), each tied to a skill and level:
    - after 4 questions in a level: **3+ right → move up**, **0–1 right → move down**, **2 right → 2 more** (4 of 6 to pass)
    - **placement = the lowest level not passed** (or the top level if every level tried was passed)

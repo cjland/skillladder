@@ -10,6 +10,7 @@ import {
   scoreSkill,
   seededShuffle,
   startRankFromComfort,
+  comfortTotal,
   SCORING,
   type LevelOutcome,
   type SkillAnswers,
@@ -59,7 +60,7 @@ export type Bank = Awaited<ReturnType<typeof loadBank>>;
 /** Adaptive progress, stored in attempts.result.adaptive. */
 export type AdaptiveState = {
   startRank: number;
-  comfortTotal: number;
+  comfortTotal: number; // points, 0–4 per area
   currentRank: number | null;
   currentQuestionId: string | null;
   asked: { questionId: string; rank: number; skillId: string | null; correct: boolean }[];
@@ -345,7 +346,7 @@ export function initialAdaptiveState(bank: Bank, comfortRatings: number[], seed:
   const start = startRankFromComfort(comfortRatings, rs);
   const state: AdaptiveState = {
     startRank: start,
-    comfortTotal: comfortRatings.reduce((a, b) => a + b, 0),
+    comfortTotal: comfortTotal(comfortRatings),
     currentRank: start,
     currentQuestionId: null,
     asked: [],

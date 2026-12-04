@@ -9,7 +9,10 @@ import { Notice, buttonClass } from "@/components/form";
 
 const NOT_SURE = "not_sure";
 
-/** Comfort scale, 1 (low) → 5 (high). Short labels so the header never wraps. */
+/**
+ * Comfort scale shown as 0 (low) → 4 (high). Values submitted are 1–5 (stored that way);
+ * the displayed points are value − 1. Short labels so the header never wraps.
+ */
 const RATING_LABELS = ["Never done it", "Tried it", "With help", "On my own", "Could teach it"];
 
 // Shared column layout for the comfort grid: area on the left, 5 equal choice columns.
@@ -77,7 +80,7 @@ export function StageForm({
               <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Area</div>
               {RATING_LABELS.map((l, i) => (
                 <div key={l} className="flex flex-col items-center gap-1 text-center">
-                  <NumberBadge n={i + 1} />
+                  <NumberBadge points={i} />
                   <span className="whitespace-nowrap text-xs font-semibold text-slate-700">{l}</span>
                 </div>
               ))}
@@ -85,7 +88,7 @@ export function StageForm({
           </div>
 
           {/* Small screens: scale in words */}
-          <p className="mt-3 text-sm text-slate-600 md:hidden">1 = Never done it … 5 = Could teach it</p>
+          <p className="mt-3 text-sm text-slate-600 md:hidden">0 = Never done it … 4 = Could teach it</p>
 
           <ul className="mt-2 divide-y divide-slate-100 md:mt-0">
             {ratings.map((q) => {
@@ -100,11 +103,11 @@ export function StageForm({
                       </span>
                     </legend>
                     {RATING_LABELS.map((label, i) => {
-                      const v = String(i + 1);
+                      const v = String(i + 1); // stored 1–5
                       return (
                         <label
                           key={v}
-                          title={`${label} (${v})`}
+                          title={`${label} (${i})`}
                           className={
                             "flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 md:justify-center md:border-transparent md:px-0 md:py-2.5 " +
                             "has-checked:border-[var(--brand)] has-checked:bg-[var(--brand)]/10 has-checked:font-medium"
@@ -115,10 +118,10 @@ export function StageForm({
                             name={`q_${q.id}`}
                             value={v}
                             className="h-4 w-4 accent-[var(--brand)]"
-                            aria-label={`${q.prompt}: ${label} (${v} of 5)`}
+                            aria-label={`${q.prompt}: ${label} (${i} of 4)`}
                           />
                           <span className="md:sr-only">
-                            <span className="font-semibold text-[var(--brand)]">{v}</span> · {label}
+                            <span className="font-semibold text-[var(--brand)]">{i}</span> · {label}
                           </span>
                         </label>
                       );
@@ -167,16 +170,16 @@ export function StageForm({
   );
 }
 
-function NumberBadge({ n }: { n: number }) {
-  // Shade deepens from 1 to 5 to echo the wedge.
+function NumberBadge({ points }: { points: number }) {
+  // Shade deepens from 0 to 4 to echo the wedge.
   const shade = [
     "bg-slate-200 text-slate-700",
     "bg-[var(--brand)]/25 text-slate-800",
     "bg-[var(--brand)]/45 text-white",
     "bg-[var(--brand)]/70 text-white",
     "bg-[var(--brand)] text-white",
-  ][n - 1];
-  return <span className={"flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold " + shade}>{n}</span>;
+  ][points];
+  return <span className={"flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold " + shade}>{points}</span>;
 }
 
 /** A wedge that grows left to right, shaded from light to the brand color: low → high. */
