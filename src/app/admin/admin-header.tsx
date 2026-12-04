@@ -14,15 +14,21 @@ export function AdminHeader({ email }: { email?: string }) {
           </span>
         </Link>
         <span className="rounded bg-sl-navy px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-white">
-          Admin
+          Super Admin
         </span>
         {email ? (
           <nav className="ml-4 hidden gap-4 text-sm font-medium text-slate-600 sm:flex">
             <Link href="/admin" className="hover:text-sl-blue">
               Home
             </Link>
+            <Link href="/admin/cohorts" className="hover:text-sl-blue">
+              Cohorts
+            </Link>
             <Link href="/admin/people" className="hover:text-sl-blue">
               People
+            </Link>
+            <Link href="/admin/results" className="hover:text-sl-blue">
+              Results
             </Link>
           </nav>
         ) : null}

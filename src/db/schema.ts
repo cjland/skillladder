@@ -235,6 +235,8 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash"), // legacy; sign-in now uses emailed codes
   platformRole: platformRole("platform_role").notNull().default("user"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  // Generated demo data ("sample records"); can be removed in one click from /admin/results.
+  isSample: boolean("is_sample").notNull().default(false),
   createdAt: createdAt(),
 });
 

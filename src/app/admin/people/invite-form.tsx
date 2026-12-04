@@ -47,7 +47,6 @@ export function InviteForm({ cohorts, defaultCohortId }: { cohorts: CohortOption
         <Field label="Role" name="role">
           <select id="role" name="role" className={inputClass} defaultValue="learner">
             <option value="learner">Learner</option>
-            <option value="instructor">Instructor</option>
             <option value="org_admin">Organization admin</option>
           </select>
         </Field>

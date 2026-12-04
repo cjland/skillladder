@@ -35,7 +35,7 @@ async function requireSuperAdmin() {
 
 const InviteSchema = z.object({
   cohortId: z.string().uuid("Choose a cohort"),
-  role: z.enum(["learner", "instructor", "org_admin"]),
+  role: z.enum(["learner", "org_admin"]),
   jobFunctionId: z.union([z.literal(""), z.string().uuid()]).optional(),
   title: z.string().trim().max(120).optional(),
   mode: z.enum(["one", "many"]),

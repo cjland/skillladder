@@ -16,7 +16,10 @@ or any other tool is just a different skill map in the database.
 | `/c/{slug}/join` | Existing / invited users | Join another cohort, or finish an invited profile (job function + consent) |
 | `/c/{slug}/me` | Learners | Learner home: progress steps and profile |
 | `/admin`, `/admin/login` | Super admins | Admin console (role-protected, code sign-in) |
-| `/admin/people` | Super admins | Add people (one or a pasted list), email invites, see status, resend |
+| `/admin/cohorts` | Super Admins | Create cohorts (new or existing organization, brand color, logo, link, job functions), change status |
+| `/admin/people` | Super Admins | Add people (one or a pasted list), email invites, see status, resend |
+| `/admin/people/{id}` | Super Admins | Make/remove Super Admin, cohort role, assessment details, reset assessment, remove from cohort, delete person |
+| `/admin/results` | Super Admins | Dashboard, every learner's scores, CSV export, sample records |
 
 ### Data model (`src/db/schema.ts`)
 
@@ -43,7 +46,7 @@ down with Postgres row-level security — per cohort.
 4. Paste and run `setup/03-auth.sql` (sign-in tables; safe to re-run, and upgrades databases created before sign-in existed).
 5. Paste and run `setup/04-assessment.sql`, then `setup/06-adaptive.sql`, then `setup/question-bank.sql`
    (Skills Assessment; all safe to re-run). Re-run `question-bank.sql` whenever the questions change.
-   Then run `setup/07-codes-invites.sql` (email-code sign-in and invitations).
+   Then run `setup/07-codes-invites.sql` (email-code sign-in and invitations) and `setup/08-sample-records.sql`.
 6. Register at `/c/demo`, then make yourself an admin in the SQL Editor:
    `UPDATE users SET platform_role = 'super_admin' WHERE email = 'you@example.org';`
 7. Check `https://<your-app>/api/health` — with `ERROR_MODE=on` it lists missing tables and row counts.
@@ -103,6 +106,24 @@ and an enrollment, and, if ticked, an invite email linking to `/c/{slug}/login?e
 confirm their job function and the privacy notice, then land on their home page with **Start the assessment**.
 The list shows status (Invited → Signed in → Profile done → Assessment in progress → Assessment done · level)
 with **Resend invite** for anyone who hasn't finished signing up.
+
+## Super Admins, people and results
+
+- **Super Admin** (`users.platform_role = 'super_admin'`) manages the full system. Any Super Admin can make
+  someone else a Super Admin from their person page. Super Admins can't be deleted, can't remove their own
+  access, and there must always be at least one.
+- Cohort roles: **Learner** and **Organization admin** (Instructor is retired for now; existing values still show).
+- **Person page:** assessment details (every question, scores, comfort, placement path, suggested content),
+  reset assessment, remove from a cohort (deletes their answers there), delete person (non-admins only;
+  removes everything). Destructive actions need an "I'm sure" tick.
+- **Results** (`src/lib/results.ts`): learners / assessed / in progress / not started, average questions and
+  comfort, placement counts, **placement × job function** grid (the starting point for forming classes),
+  skills missed most, average comfort per area, getting-started answers, goals, and a table of every learner
+  (right/asked per level, placement). **Download CSV** exports everything, including per-skill right/asked.
+- **Sample records** (`src/lib/samples.ts`): adds realistic fake learners (`users.is_sample`) who go through the
+  real adaptive engine with simulated answers (about 40% beginner / 40% intermediate / 20% advanced ability;
+  most finished, some in progress or not started). Labeled "Sample" everywhere; can be hidden on Results;
+  **Remove all sample records** deletes them and their data in one step.
 
 ## Email (Amazon SES)
 
@@ -177,7 +198,9 @@ npm run dev                    # http://localhost:3000/c/demo
 - [x] Sign in with emailed codes (no passwords), sessions, rate limits
 - [x] Admin invitations: one or many, invite emails, status list, resend
 - [x] Skills Assessment: getting started, comfort check, adaptive scenario questions → suggested level
-- [ ] Admin: orgs, branding, cohorts, job functions
+- [x] Admin: cohorts + organizations (branding, link, job functions, status)
+- [x] People management: Super Admins, roles, reset/remove/delete, assessment details
+- [x] Results dashboard, full data table, CSV export, sample records
 - [ ] Placement: groups by level × job function, manual overrides
 - [ ] Sessions: schedule, skills covered, QR post-class survey, attendance
 - [ ] Learner profile & progress charts; recommended resources per weak skill

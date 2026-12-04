@@ -1,6 +1,6 @@
 import "server-only";
 import { getCurrentUser, type CurrentUser } from "@/lib/session";
-import { reportError, type ErrorInfo } from "@/lib/errors";
+import { AppError, reportError, type ErrorInfo } from "@/lib/errors";
 
 export type AdminContext =
   | { kind: "ok"; user: CurrentUser }
@@ -18,4 +18,13 @@ export async function loadAdminContext(where: string): Promise<AdminContext> {
   } catch (err) {
     return { kind: "error", info: reportError(where, err) };
   }
+}
+
+/** For server actions: the signed-in super admin, or throw. */
+export async function requireSuperAdmin(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user || user.platformRole !== "super_admin") {
+    throw new AppError("NOT_ADMIN", "Only administrators can do this.");
+  }
+  return user;
 }

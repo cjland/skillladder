@@ -4,7 +4,15 @@ import { ErrorPanel } from "@/components/error-panel";
 import type { AssessmentResult } from "@/lib/assessment";
 
 /** TEST MODE ONLY (ERROR_MODE on): the details normally hidden from learners. */
-export async function TestInsights({ attemptId, result }: { attemptId: string; result: AssessmentResult }) {
+export async function TestInsights({
+  attemptId,
+  result,
+  hideBanner,
+}: {
+  attemptId: string;
+  result: AssessmentResult;
+  hideBanner?: boolean; // admin pages: no "test mode only" framing
+}) {
   let data: Awaited<ReturnType<typeof buildTestInsights>>;
   try {
     data = await buildTestInsights(attemptId, result);
@@ -13,9 +21,17 @@ export async function TestInsights({ attemptId, result }: { attemptId: string; r
   }
 
   return (
-    <section className="mt-10 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50/60 p-6">
-      <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Test mode only — hidden from learners</p>
-      <h2 className="mt-1 text-xl font-bold text-slate-900">Assessment details</h2>
+    <section
+      className={
+        hideBanner ? "mt-3 rounded-xl bg-slate-50 p-5" : "mt-10 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50/60 p-6"
+      }
+    >
+      {hideBanner ? null : (
+        <>
+          <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Test mode only — hidden from learners</p>
+          <h2 className="mt-1 text-xl font-bold text-slate-900">Assessment details</h2>
+        </>
+      )}
 
       {/* Placement summary */}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">

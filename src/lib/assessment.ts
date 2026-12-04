@@ -391,7 +391,15 @@ export function advance(bank: Bank, state: AdaptiveState, answer: { questionId: 
 /** Build the full result (per skill, per level, placement) from saved responses + adaptive state. */
 export async function buildResult(bank: Bank, attemptId: string, state: AdaptiveState): Promise<AssessmentResult> {
   const resp = await getDb().select().from(schema.responses).where(eq(schema.responses.attemptId, attemptId));
+  return computeResult(bank, resp, state);
+}
 
+/** Same as buildResult, from responses already in memory. */
+export function computeResult(
+  bank: Bank,
+  resp: { questionId: string; ratingValue: number | null; isCorrect: boolean | null }[],
+  state: AdaptiveState,
+): AssessmentResult {
   const perSkill = new Map<string, SkillAnswers>();
   for (const s of bank.skills) perSkill.set(s.id, { skillId: s.id, rating: null, correct: 0, total: 0 });
   for (const r of resp) {

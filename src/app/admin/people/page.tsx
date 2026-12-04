@@ -7,6 +7,7 @@ import { reportError } from "@/lib/errors";
 import { ErrorPanel } from "@/components/error-panel";
 import { AdminHeader } from "../admin-header";
 import { InviteForm, ResendButton } from "./invite-form";
+import { AdminFlash } from "../admin-flash";
 
 export default function PeoplePage(props: PageProps<"/admin/people">) {
   return (
@@ -66,6 +67,7 @@ async function People({ searchParams }: PageProps<"/admin/people">) {
     <>
       <AdminHeader email={ctx.user.email} />
       <Main>
+        <AdminFlash sp={sp} />
         <h1 className="text-3xl font-bold text-sl-navy">People</h1>
         <p className="mt-2 text-slate-600">
           Add people to a cohort and email them an invitation. They sign in with a 6-digit code sent to their email,
@@ -119,9 +121,15 @@ async function People({ searchParams }: PageProps<"/admin/people">) {
                   people.map((p) => (
                     <tr key={p.enrollmentId} className="align-top">
                       <td className="px-4 py-2">
-                        <span className="font-medium text-slate-900">
+                        <Link href={`/admin/people/${p.userId}`} className="font-medium text-sl-blue hover:underline">
                           {p.firstName} {p.lastName}
-                        </span>
+                        </Link>
+                        {p.platformRole === "super_admin" ? (
+                          <span className="ml-2 rounded bg-sl-navy px-1.5 text-[10px] font-bold uppercase text-white">Super Admin</span>
+                        ) : null}
+                        {p.isSample ? (
+                          <span className="ml-2 rounded bg-purple-100 px-1.5 text-[10px] font-bold uppercase text-purple-800">Sample</span>
+                        ) : null}
                         <span className="block text-xs text-slate-500">{p.email}</span>
                       </td>
                       <td className="px-4 py-2 text-slate-700">
@@ -138,9 +146,14 @@ async function People({ searchParams }: PageProps<"/admin/people">) {
                         </span>
                       </td>
                       <td className="px-4 py-2 text-right">
-                        {p.status.key === "invited" || p.status.key === "added" || p.status.key === "signed_in" ? (
-                          <ResendButton enrollmentId={p.enrollmentId} />
-                        ) : null}
+                        <div className="flex items-center justify-end gap-2">
+                          {!p.isSample && (p.status.key === "invited" || p.status.key === "added" || p.status.key === "signed_in") ? (
+                            <ResendButton enrollmentId={p.enrollmentId} />
+                          ) : null}
+                          <Link href={`/admin/people/${p.userId}`} className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:bg-slate-50">
+                            Manage
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   ))

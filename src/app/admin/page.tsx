@@ -47,28 +47,22 @@ async function AdminGate() {
   }
 
   const planned = [
-    "Organizations: create, branding (logo, colors)",
-    "Cohorts: subject, public link, job functions, status",
-    "Skill maps & question bank (any subject: Excel, Claude, ...)",
-    "Placement: suggested levels, groups, manual moves",
-    "Sessions: schedule, skills covered, QR codes, attendance",
-    "Reports: pre/post progress, attendance, satisfaction, grant export",
+    "Groups: form the classes from placements (level × job function), manual moves",
+    "Sessions: schedule, skills covered, QR codes, attendance, post-class ratings",
+    "Organization admin dashboard",
+    "Question bank editor (any subject: Excel, Claude, ...)",
+    "Grant report export: pre/post progress, attendance, satisfaction",
   ];
   return (
     <>
       <AdminHeader email={ctx.user.email} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
         <h1 className="text-3xl font-bold text-sl-navy">Welcome, {ctx.user.firstName}</h1>
-        <Link
-          href="/admin/people"
-          className="mt-8 flex items-center justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:border-sl-blue"
-        >
-          <span>
-            <span className="block text-lg font-semibold text-slate-900">People</span>
-            <span className="text-sm text-slate-600">Add people to a cohort, send invites, and see who has taken the assessment.</span>
-          </span>
-          <span className="text-2xl text-sl-blue" aria-hidden>→</span>
-        </Link>
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          <HomeCard href="/admin/cohorts" title="Cohorts" text="Create cohorts and organizations, set their link and status." />
+          <HomeCard href="/admin/people" title="People" text="Invite people, manage Super Admins, roles and assessments." />
+          <HomeCard href="/admin/results" title="Results" text="Dashboard, every score, CSV export and sample records." />
+        </div>
 
         <EmailCard email={ctx.user.email} />
 
@@ -109,5 +103,16 @@ function EmailCard({ email }: { email: string }) {
         <TestEmailForm defaultTo={email} />
       </div>
     </section>
+  );
+}
+
+function HomeCard({ href, title, text }: { href: string; title: string; text: string }) {
+  return (
+    <Link href={href} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:border-sl-blue">
+      <span className="block text-lg font-semibold text-slate-900">
+        {title} <span className="text-sl-blue">→</span>
+      </span>
+      <span className="mt-1 block text-sm text-slate-600">{text}</span>
+    </Link>
   );
 }

@@ -55,6 +55,8 @@ export async function listPeople(cohortId?: string) {
       lastName: schema.users.lastName,
       email: schema.users.email,
       lastLoginAt: schema.users.lastLoginAt,
+      isSample: schema.users.isSample,
+      platformRole: schema.users.platformRole,
       cohortId: schema.cohorts.id,
       cohortName: schema.cohorts.name,
       cohortSlug: schema.cohorts.slug,

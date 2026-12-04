@@ -262,6 +262,7 @@ CREATE TABLE "users" (
 	"password_hash" text,
 	"platform_role" "platform_role" DEFAULT 'user' NOT NULL,
 	"last_login_at" timestamp with time zone,
+	"is_sample" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "users_email_unique" UNIQUE("email")
 );
