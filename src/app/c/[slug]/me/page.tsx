@@ -60,18 +60,18 @@ async function Me({ params, searchParams }: PageProps<"/c/[slug]/me">) {
     { title: "Create your profile", detail: "Done — thanks!", state: "done" },
     assessed
       ? {
-          title: "Take the skills check",
+          title: "Take the Skills Assessment",
           detail: "Done — thanks!",
           state: "done",
           link: { href: `/c/${slug}/assess/results`, label: "See your results" },
         }
       : {
-          title: "Take the skills check",
+          title: "Take the Skills Assessment",
           detail: attempt
             ? "You've started — pick up where you left off."
-            : "About 10–15 minutes. Helps us place you in the right class.",
+            : "About 10 minutes. Helps us place you in the right class.",
           state: "next",
-          link: { href: `/c/${slug}/assess`, label: attempt ? "Continue the skills check" : "Start the skills check" },
+          link: { href: `/c/${slug}/assess`, label: attempt ? "Continue the assessment" : "Start the assessment" },
         },
     {
       title: "Get your class placement",
@@ -81,7 +81,7 @@ async function Me({ params, searchParams }: PageProps<"/c/[slug]/me">) {
           ? showLevel && level
             ? `Suggested level: ${level}. Your group will be assigned soon.`
             : "We're reviewing your results. Your group will be assigned soon."
-          : "We'll place you after your skills check.",
+          : "We'll place you after your Skills Assessment.",
       state: enrollment.groupName ? "done" : assessed ? "next" : "later",
     },
     { title: "Attend your 3 classes", detail: "Rate what you learned after each class with the QR code.", state: "later" },

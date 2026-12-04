@@ -90,3 +90,72 @@ export function seededShuffle<T>(items: T[], seed: string): T[] {
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ */
+/* Adaptive scenario questions                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Rules for the one-question-at-a-time part:
+ *  - Comfort total sets the starting level (6 ratings, 6–30):
+ *      under 15 → start at the lowest level, 24+ → the highest, otherwise the middle.
+ *  - In a level: after 4 questions, 3+ right = pass, 0–1 right = not passed,
+ *    exactly 2 right = 2 more questions, then 4+ of 6 right = pass.
+ *  - Pass → move up a level (if there is one not yet tried); not passed → move down.
+ *  - Placement = the lowest level not passed; if every level tried was passed, the highest level.
+ */
+export const ADAPTIVE = {
+  firstBatch: 4,
+  passFirst: 3,
+  failFirst: 1,
+  maxPerLevel: 6,
+  passTotal: 4,
+  // Thresholds on the comfort TOTAL, scaled for 6 items (1–5 each).
+  startLowBelow: 15,
+  startHighFrom: 24,
+  comfortItemsForThresholds: 6,
+} as const;
+
+export type LevelOutcome = "pass" | "fail";
+
+export function startRankFromComfort(ratings: number[], ranks: number[]): number {
+  if (!ranks.length) throw new Error("No levels");
+  if (ranks.length === 1 || !ratings.length) return ranks[0];
+  // Scale the 6-item thresholds to however many comfort items there are.
+  const scale = ratings.length / ADAPTIVE.comfortItemsForThresholds;
+  const total = ratings.reduce((a, b) => a + b, 0);
+  if (total < ADAPTIVE.startLowBelow * scale) return ranks[0];
+  if (total >= ADAPTIVE.startHighFrom * scale) return ranks[ranks.length - 1];
+  return ranks[Math.floor((ranks.length - 1) / 2)];
+}
+
+/** Decide a level after each answer. `poolLeft` = unasked questions left in the level. */
+export function evaluateLevel(asked: number, correct: number, poolLeft: number): LevelOutcome | "continue" {
+  if (asked >= ADAPTIVE.maxPerLevel) return correct >= ADAPTIVE.passTotal ? "pass" : "fail";
+  if (asked === ADAPTIVE.firstBatch) {
+    if (correct >= ADAPTIVE.passFirst) return "pass";
+    if (correct <= ADAPTIVE.failFirst) return "fail";
+  }
+  if (poolLeft === 0) return asked > 0 && correct / asked >= 2 / 3 ? "pass" : "fail";
+  return "continue";
+}
+
+/** Where to go after deciding `rank`; null = finished. */
+export function nextRank(
+  outcome: LevelOutcome,
+  rank: number,
+  ranks: number[],
+  outcomes: Record<string, LevelOutcome | undefined>,
+): number | null {
+  const sorted = [...ranks].sort((a, b) => a - b);
+  const i = sorted.indexOf(rank);
+  const candidate = outcome === "pass" ? sorted[i + 1] : sorted[i - 1];
+  if (candidate === undefined || outcomes[String(candidate)]) return null;
+  return candidate;
+}
+
+export function placementRank(ranks: number[], outcomes: Record<string, LevelOutcome | undefined>): number {
+  const sorted = [...ranks].sort((a, b) => a - b);
+  const failed = sorted.filter((r) => outcomes[String(r)] === "fail");
+  return failed.length ? failed[0] : sorted[sorted.length - 1];
+}

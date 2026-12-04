@@ -51,6 +51,7 @@ export const questionUse = pgEnum("question_use", [
   "post_class", // QR survey after a session
   "both",
   "profile", // "about your work" questions, not tied to a skill, not scored
+  "comfort", // quick self-ratings tied to a skill; their total sets the starting level
 ]);
 export const attemptKind = pgEnum("attempt_kind", [
   "pre", // placement assessment

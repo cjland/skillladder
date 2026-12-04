@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { loadCohortContext } from "@/lib/cohort-page";
 import { getPlacementAttempt, summarizeForLearner, type AssessmentResult } from "@/lib/assessment";
-import { reportError } from "@/lib/errors";
+import { isErrorMode, reportError } from "@/lib/errors";
+import { resetMyAssessment } from "../actions";
 import { ErrorPanel } from "@/components/error-panel";
 import { Notice } from "@/components/form";
 
@@ -53,11 +54,11 @@ async function Results({ params, searchParams }: PageProps<"/c/[slug]/assess/res
     <Main>
       {sp.done === "1" ? (
         <div className="mb-6">
-          <Notice tone="success">Thanks, {ctx.user.firstName} — your skills check is complete!</Notice>
+          <Notice tone="success">Thanks, {ctx.user.firstName} — your skills assessment is complete!</Notice>
         </div>
       ) : null}
 
-      <h1 className="text-2xl font-bold text-slate-900">Your skills check results</h1>
+      <h1 className="text-2xl font-bold text-slate-900">Your Skills Assessment results</h1>
       <p className="mt-2 text-slate-600">
         {showLevel && levelName ? (
           <>
@@ -108,6 +109,17 @@ async function Results({ params, searchParams }: PageProps<"/c/[slug]/assess/res
       >
         Back to my home page
       </Link>
+
+      {isErrorMode() ? (
+        <form action={resetMyAssessment} className="mt-8 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50 p-4 text-sm text-amber-900">
+          <input type="hidden" name="cohortSlug" value={slug} />
+          <p className="font-semibold">ERROR_MODE testing tool</p>
+          <p className="mt-1">Delete your own assessment answers and take it again.</p>
+          <button className="mt-2 rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700">
+            Retake my assessment
+          </button>
+        </form>
+      ) : null}
     </Main>
   );
 }

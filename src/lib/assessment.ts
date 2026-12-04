@@ -3,11 +3,15 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { AppError } from "@/lib/errors";
 import {
-  SCORING,
+  evaluateLevel,
+  nextRank,
+  placementRank,
   scoreLevel,
   scoreSkill,
   seededShuffle,
-  suggestLevel,
+  startRankFromComfort,
+  SCORING,
+  type LevelOutcome,
   type SkillAnswers,
 } from "@/lib/scoring";
 
@@ -15,7 +19,15 @@ import {
 /* Types                                                               */
 /* ------------------------------------------------------------------ */
 
-export type Stage = "profile" | `level:${number}` | "done";
+/**
+ * Stages of the Skills Assessment:
+ *   "profile"  Getting started (not scored)
+ *   "comfort"  quick comfort ratings → starting level
+ *   "q"        scenario questions, one at a time, adaptive by level
+ *   "done"
+ * (Older attempts may have "level:N" stages from the first version.)
+ */
+export type Stage = "profile" | "comfort" | "q" | "done";
 
 /** What the browser gets: never includes which option is correct. */
 export type ClientQuestion = {
@@ -23,6 +35,7 @@ export type ClientQuestion = {
   kind: "self_rating" | "multiple_choice" | "multi_select" | "free_text";
   prompt: string;
   skillName?: string;
+  isKnowledge?: boolean; // scenario question → offer "I'm not sure"
   data?: MiniSheet | null;
   options?: { id: string; label: string }[];
   required: boolean;
@@ -43,15 +56,26 @@ type BankQuestion = {
 
 export type Bank = Awaited<ReturnType<typeof loadBank>>;
 
+/** Adaptive progress, stored in attempts.result.adaptive. */
+export type AdaptiveState = {
+  startRank: number;
+  comfortTotal: number;
+  currentRank: number | null;
+  currentQuestionId: string | null;
+  asked: { questionId: string; rank: number; skillId: string | null; correct: boolean }[];
+  outcomes: Record<string, LevelOutcome | undefined>;
+};
+
 export type AssessmentResult = {
-  version: 1;
+  version: 1 | 2;
   levels: Record<string, { name: string; knowledge: number | null; confidence: number | null; score: number | null; passed: boolean }>;
   skills: Record<
     string,
-    { name: string; code: string; topic: string; levelRank: number; order: number; rating: number | null; correct: number; total: number; score: number | null }
+    { name: string; code: string; topic: string; levelRank: number; order?: number; rating: number | null; correct: number; total: number; score: number | null }
   >;
   suggestedLevelRank?: number;
   suggestedLevelId?: string;
+  adaptive?: AdaptiveState;
 };
 
 export const NOT_SURE = "not_sure";
@@ -90,7 +114,7 @@ export async function loadBank(subjectId: string) {
       and(
         eq(schema.questions.subjectId, subjectId),
         eq(schema.questions.active, true),
-        inArray(schema.questions.use, ["assessment", "both", "profile"]),
+        inArray(schema.questions.use, ["assessment", "both", "profile", "comfort"]),
         inArray(schema.questions.kind, ["self_rating", "multiple_choice", "multi_select", "free_text"]),
       ),
     )
@@ -120,52 +144,61 @@ export async function loadBank(subjectId: string) {
   const levelByRank = new Map(levels.map((l) => [l.rank, l]));
   const skillById = new Map(skills.map((s) => [s.id, s]));
   const rankByLevelId = new Map(levels.map((l) => [l.id, l.rank]));
+  const questionById = new Map(questions.map((q) => [q.id, q]));
 
-  return { levels, skills, questions, levelByRank, skillById, rankByLevelId };
+  return { levels, skills, questions, levelByRank, skillById, rankByLevelId, questionById };
 }
 
-/** Questions for one stage, in display order (ratings first, then knowledge checks). */
-export function questionsForStage(bank: Bank, stage: Stage): BankQuestion[] {
-  if (stage === "profile") return bank.questions.filter((q) => q.use === "profile");
-  if (stage === "done") return [];
-  const rank = Number(stage.split(":")[1]);
+export function profileQuestions(bank: Bank) {
+  return bank.questions.filter((q) => q.use === "profile");
+}
+export function comfortQuestions(bank: Bank) {
+  return bank.questions.filter((q) => q.use === "comfort" && q.kind === "self_rating");
+}
+/** Scenario (knowledge) questions for one level. */
+export function scenarioPool(bank: Bank, rank: number) {
   const level = bank.levelByRank.get(rank);
   if (!level) return [];
-  const skillIds = new Set(bank.skills.filter((s) => s.levelId === level.id).map((s) => s.id));
-  const inLevel = bank.questions.filter((q) => q.use !== "profile" && q.skillId && skillIds.has(q.skillId));
-  const skillOrder = new Map(bank.skills.map((s, i) => [s.id, i]));
-  const bySkill = (a: BankQuestion, b: BankQuestion) =>
-    (skillOrder.get(a.skillId!) ?? 0) - (skillOrder.get(b.skillId!) ?? 0) || a.sort - b.sort;
-  return [
-    ...inLevel.filter((q) => q.kind === "self_rating").sort(bySkill),
-    ...inLevel.filter((q) => q.kind === "multiple_choice").sort(bySkill),
-  ];
+  return bank.questions.filter(
+    (q) =>
+      q.kind === "multiple_choice" &&
+      (q.use === "both" || q.use === "assessment") &&
+      q.skillId &&
+      bank.skillById.get(q.skillId)?.levelId === level.id,
+  );
+}
+
+export function ranks(bank: Bank) {
+  return bank.levels.map((l) => l.rank).filter((r) => scenarioPool(bank, r).length > 0);
+}
+
+/** Stages this bank actually has, in order. */
+export function allStages(bank: Bank): Stage[] {
+  const stages: Stage[] = [];
+  if (profileQuestions(bank).length) stages.push("profile");
+  if (comfortQuestions(bank).length) stages.push("comfort");
+  if (ranks(bank).length) stages.push("q");
+  return stages;
 }
 
 export function toClientQuestions(bank: Bank, qs: BankQuestion[], seed: string): ClientQuestion[] {
-  return qs.map((q) => ({
-    id: q.id,
-    kind: q.kind,
-    prompt: q.prompt,
-    skillName: q.skillId ? bank.skillById.get(q.skillId)?.name : undefined,
-    data: q.data,
-    // Shuffle knowledge-check options (stable per attempt) so the answer isn't always first.
-    options:
-      q.kind === "multiple_choice" && q.use !== "profile"
+  return qs.map((q) => {
+    const isKnowledge = q.kind === "multiple_choice" && q.use !== "profile";
+    return {
+      id: q.id,
+      kind: q.kind,
+      prompt: q.prompt,
+      // Comfort rows show their own wording; scenario questions don't reveal the skill.
+      skillName: undefined,
+      isKnowledge,
+      data: q.data,
+      // Shuffle scenario options (stable per attempt) so the answer isn't always first.
+      options: isKnowledge
         ? seededShuffle(q.options, `${seed}:${q.id}`).map(({ id, label }) => ({ id, label }))
         : q.options.map(({ id, label }) => ({ id, label })),
-    required: q.kind !== "free_text" && q.kind !== "multi_select",
-  }));
-}
-
-/** All stages in order for this bank: profile (if any), then each level. */
-export function allStages(bank: Bank): Stage[] {
-  const stages: Stage[] = [];
-  if (bank.questions.some((q) => q.use === "profile")) stages.push("profile");
-  for (const l of bank.levels) {
-    if (questionsForStage(bank, `level:${l.rank}`).length) stages.push(`level:${l.rank}`);
-  }
-  return stages;
+      required: q.kind !== "free_text" && q.kind !== "multi_select",
+    };
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -199,6 +232,15 @@ export async function startPlacementAttempt(enrollmentId: string, cohortId: stri
   return a;
 }
 
+/** Normalize a stored stage; attempts from the first version ("level:N") continue at comfort. */
+export function currentStage(attempt: Attempt, bank: Bank): Stage {
+  if (attempt.completedAt) return "done";
+  const s = attempt.stage ?? "";
+  if (s === "profile" || s === "comfort") return s;
+  if (s === "q" && (attempt.result as AssessmentResult | null)?.adaptive) return "q";
+  return allStages(bank).includes("comfort") ? "comfort" : "q";
+}
+
 /* ------------------------------------------------------------------ */
 /* Reading answers from a submitted form                               */
 /* ------------------------------------------------------------------ */
@@ -210,11 +252,11 @@ export type ParsedAnswer =
   | { kind: "text"; questionId: string; text: string };
 
 /**
- * Validate answers for a stage. Returns the answers plus the IDs of any
+ * Validate answers for a set of questions. Returns the answers plus the IDs of
  * required questions left unanswered. Never trusts the browser about
  * correctness: option IDs are checked against the bank.
  */
-export function parseStageAnswers(qs: BankQuestion[], formData: FormData) {
+export function parseAnswers(qs: BankQuestion[], formData: FormData) {
   const answers: ParsedAnswer[] = [];
   const missing: string[] = [];
 
@@ -255,18 +297,18 @@ export function parseStageAnswers(qs: BankQuestion[], formData: FormData) {
 export async function saveAnswers(attemptId: string, answers: ParsedAnswer[]) {
   if (!answers.length) return;
   const db = getDb();
-  const rows = answers.map((a) => ({
-    attemptId,
-    questionId: a.questionId,
-    skillId: a.kind === "rating" || a.kind === "choice" ? a.skillId : null,
-    optionId: a.kind === "choice" ? a.optionId : null,
-    optionIds: a.kind === "multi" ? a.optionIds : null,
-    ratingValue: a.kind === "rating" ? a.value : null,
-    textValue: a.kind === "text" ? a.text : null,
-    isCorrect: a.kind === "choice" ? a.isCorrect : null,
-  }));
-  // Upsert so a double-submit can't create duplicates or fail.
-  for (const row of rows) {
+  for (const a of answers) {
+    const row = {
+      attemptId,
+      questionId: a.questionId,
+      skillId: a.kind === "rating" || a.kind === "choice" ? a.skillId : null,
+      optionId: a.kind === "choice" ? a.optionId : null,
+      optionIds: a.kind === "multi" ? a.optionIds : null,
+      ratingValue: a.kind === "rating" ? a.value : null,
+      textValue: a.kind === "text" ? a.text : null,
+      isCorrect: a.kind === "choice" ? a.isCorrect : null,
+    };
+    // Upsert so a double-submit can't create duplicates or fail.
     await db
       .insert(schema.responses)
       .values(row)
@@ -285,88 +327,133 @@ export async function saveAnswers(attemptId: string, answers: ParsedAnswer[]) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Scoring an attempt                                                  */
+/* Adaptive scenario questions                                         */
 /* ------------------------------------------------------------------ */
 
-/** Recompute the full result from all saved responses. */
-export async function computeResult(bank: Bank, attemptId: string, assessedRanks: number[]): Promise<AssessmentResult> {
+/** Pick the next unasked question in a level, rotating through skills. Null if none left. */
+export function pickQuestion(bank: Bank, state: AdaptiveState, rank: number, seed: string): string | null {
+  const askedIds = new Set(state.asked.map((a) => a.questionId));
+  const pool = seededShuffle(scenarioPool(bank, rank), `${seed}:L${rank}`).filter((q) => !askedIds.has(q.id));
+  if (!pool.length) return null;
+  const askedSkills = new Set(state.asked.filter((a) => a.rank === rank).map((a) => a.skillId));
+  return (pool.find((q) => !askedSkills.has(q.skillId)) ?? pool[0]).id;
+}
+
+export function initialAdaptiveState(bank: Bank, comfortRatings: number[], seed: string): AdaptiveState {
+  const rs = ranks(bank);
+  if (!rs.length) throw new AppError("NO_QUESTIONS", "The skills assessment isn't ready yet.");
+  const start = startRankFromComfort(comfortRatings, rs);
+  const state: AdaptiveState = {
+    startRank: start,
+    comfortTotal: comfortRatings.reduce((a, b) => a + b, 0),
+    currentRank: start,
+    currentQuestionId: null,
+    asked: [],
+    outcomes: {},
+  };
+  state.currentQuestionId = pickQuestion(bank, state, start, seed);
+  return state;
+}
+
+/** Record one scenario answer and move on. Returns the new state; finished when currentRank is null. */
+export function advance(bank: Bank, state: AdaptiveState, answer: { questionId: string; correct: boolean }, seed: string): AdaptiveState {
+  const rank = state.currentRank;
+  if (rank === null) return state;
+  const q = bank.questionById.get(answer.questionId);
+  const next: AdaptiveState = {
+    ...state,
+    asked: [...state.asked, { questionId: answer.questionId, rank, skillId: q?.skillId ?? null, correct: answer.correct }],
+    outcomes: { ...state.outcomes },
+  };
+  const inLevel = next.asked.filter((a) => a.rank === rank);
+  const askedIds = new Set(next.asked.map((a) => a.questionId));
+  const poolLeft = scenarioPool(bank, rank).filter((x) => !askedIds.has(x.id)).length;
+  const decision = evaluateLevel(inLevel.length, inLevel.filter((a) => a.correct).length, poolLeft);
+
+  let newRank: number | null = rank;
+  if (decision !== "continue") {
+    next.outcomes[String(rank)] = decision;
+    newRank = nextRank(decision, rank, ranks(bank), next.outcomes);
+  }
+  next.currentRank = newRank;
+  next.currentQuestionId = newRank === null ? null : pickQuestion(bank, next, newRank, seed);
+  if (newRank !== null && next.currentQuestionId === null) {
+    next.currentRank = null; // no questions left at the new level: finish
+  }
+  return next;
+}
+
+/* ------------------------------------------------------------------ */
+/* Results                                                             */
+/* ------------------------------------------------------------------ */
+
+/** Build the full result (per skill, per level, placement) from saved responses + adaptive state. */
+export async function buildResult(bank: Bank, attemptId: string, state: AdaptiveState): Promise<AssessmentResult> {
   const resp = await getDb().select().from(schema.responses).where(eq(schema.responses.attemptId, attemptId));
 
   const perSkill = new Map<string, SkillAnswers>();
   for (const s of bank.skills) perSkill.set(s.id, { skillId: s.id, rating: null, correct: 0, total: 0 });
-  const qById = new Map(bank.questions.map((q) => [q.id, q]));
   for (const r of resp) {
-    const q = qById.get(r.questionId);
+    const q = bank.questionById.get(r.questionId);
     if (!q?.skillId) continue;
     const s = perSkill.get(q.skillId);
     if (!s) continue;
     if (q.kind === "self_rating" && r.ratingValue) s.rating = r.ratingValue;
-    if (q.kind === "multiple_choice") {
+    if (q.kind === "multiple_choice" && q.use !== "profile") {
       s.total += 1;
       if (r.isCorrect) s.correct += 1;
     }
   }
 
-  const result: AssessmentResult = { version: 1, levels: {}, skills: {} };
+  const result: AssessmentResult = { version: 2, levels: {}, skills: {}, adaptive: state };
   for (const [order, s] of bank.skills.entries()) {
     const a = perSkill.get(s.id)!;
-    const rank = bank.rankByLevelId.get(s.levelId) ?? 0;
     result.skills[s.id] = {
       name: s.name,
       code: s.code,
       topic: s.topic,
-      levelRank: rank,
+      levelRank: bank.rankByLevelId.get(s.levelId) ?? 0,
       order,
       rating: a.rating,
       correct: a.correct,
       total: a.total,
-      score: assessedRanks.includes(rank) ? scoreSkill(a).score : null,
+      score: a.total > 0 || a.rating !== null ? scoreSkill(a).score : null,
     };
   }
   for (const l of bank.levels) {
-    if (!assessedRanks.includes(l.rank)) continue;
+    const outcome = state.outcomes[String(l.rank)];
+    if (!outcome) continue;
     const answers = bank.skills.filter((s) => s.levelId === l.id).map((s) => perSkill.get(s.id)!);
-    result.levels[String(l.rank)] = { name: l.name, ...scoreLevel(answers) };
+    result.levels[String(l.rank)] = { name: l.name, ...scoreLevel(answers), passed: outcome === "pass" };
+  }
+
+  const rs = ranks(bank);
+  if (state.currentRank === null && rs.length) {
+    const rank = placementRank(rs, state.outcomes);
+    const level = bank.levelByRank.get(rank);
+    if (!level) throw new AppError("NO_LEVELS", "This program's skill levels aren't set up yet.");
+    result.suggestedLevelRank = rank;
+    result.suggestedLevelId = level.id;
   }
   return result;
 }
 
-/** Decide the next stage after finishing `stage`, given the latest result. */
-export function nextStage(bank: Bank, stage: Stage, result: AssessmentResult): Stage {
-  const stages = allStages(bank);
-  if (stage === "profile") return stages.find((s) => s.startsWith("level:")) ?? "done";
-  const rank = Number(stage.split(":")[1]);
-  const passed = result.levels[String(rank)]?.passed;
-  if (!passed) return "done"; // stop at the first level they don't pass
-  const idx = stages.indexOf(stage);
-  return stages[idx + 1] ?? "done";
-}
-
-export function finalizeResult(bank: Bank, result: AssessmentResult): AssessmentResult {
-  const rank = suggestLevel(
-    bank.levels.map((l) => ({ rank: l.rank, passed: result.levels[String(l.rank)]?.passed ?? null })),
-  );
-  const level = bank.levelByRank.get(rank);
-  if (!level) throw new AppError("NO_LEVELS", "This program's skill levels aren't set up yet.");
-  return { ...result, suggestedLevelRank: rank, suggestedLevelId: level.id };
-}
-
-/* ------------------------------------------------------------------ */
-/* Results for display                                                 */
-/* ------------------------------------------------------------------ */
-
+/** Strengths and "what we'll work on" for the learner's results page (works for v1 and v2 results). */
 export function summarizeForLearner(result: AssessmentResult) {
-  // jsonb doesn't keep key order, so sort by the stored curriculum position.
   const skills = Object.values(result.skills).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const suggested = result.suggestedLevelRank ?? 1;
-  const strengths = skills
-    .filter((s) => s.score !== null && s.score >= SCORING.strengthScore);
-  const strengthNames = new Set(strengths.map((s) => s.name));
-  const focus = skills
-    .filter(
-      (s) =>
-        !strengthNames.has(s.name) &&
-        (s.levelRank === suggested || (s.levelRank < suggested && s.score !== null && s.score < SCORING.focusScore)),
-    );
+  const placed = result.suggestedLevelRank ?? 1;
+
+  // Strength: every scenario question on the skill answered right, or (v1) a high combined score.
+  const isStrength = (s: (typeof skills)[number]) =>
+    s.total > 0 ? s.correct === s.total : result.version === 1 && s.score !== null && s.score >= SCORING.strengthScore;
+  const strengths = skills.filter(isStrength);
+  const strengthCodes = new Set(strengths.map((s) => s.code));
+
+  const focus = skills.filter(
+    (s) =>
+      !strengthCodes.has(s.code) &&
+      (s.levelRank === placed || // the level they'll study
+        (s.total > 0 && s.correct < s.total && s.levelRank < placed)), // gaps below it
+  );
   return { strengths, focus };
 }

@@ -11,7 +11,7 @@ CREATE TYPE "public"."cohort_status" AS ENUM('draft', 'registration', 'active', 
 CREATE TYPE "public"."enrollment_role" AS ENUM('learner', 'instructor', 'org_admin');
 CREATE TYPE "public"."platform_role" AS ENUM('super_admin', 'user');
 CREATE TYPE "public"."question_kind" AS ENUM('self_rating', 'multiple_choice', 'practical', 'free_text', 'multi_select');
-CREATE TYPE "public"."question_use" AS ENUM('assessment', 'post_class', 'both', 'profile');
+CREATE TYPE "public"."question_use" AS ENUM('assessment', 'post_class', 'both', 'profile', 'comfort');
 CREATE TYPE "public"."resource_kind" AS ENUM('video', 'article', 'file', 'course');
 CREATE TABLE "attempts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

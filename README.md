@@ -40,7 +40,8 @@ down with Postgres row-level security — per cohort.
 2. Paste and run `setup/01-schema.sql` (creates all tables; run once on an empty database).
 3. Paste and run `setup/02-seed.sql` (starter Excel skill map + `/c/demo` cohort; safe to re-run).
 4. Paste and run `setup/03-auth.sql` (sign-in tables; safe to re-run, and upgrades databases created before sign-in existed).
-5. Paste and run `setup/04-assessment.sql`, then `setup/05-question-bank.sql` (skills check; both safe to re-run).
+5. Paste and run `setup/04-assessment.sql`, then `setup/06-adaptive.sql`, then `setup/question-bank.sql`
+   (Skills Assessment; all safe to re-run). Re-run `question-bank.sql` whenever the questions change.
 6. Register at `/c/demo`, then make yourself an admin in the SQL Editor:
    `UPDATE users SET platform_role = 'super_admin' WHERE email = 'you@example.org';`
 7. Check `https://<your-app>/api/health` — with `ERROR_MODE=on` it lists missing tables and row counts.
@@ -48,26 +49,29 @@ down with Postgres row-level security — per cohort.
 Later schema changes: `npm run db:push` from a machine with `DATABASE_URL` in `.env.local`
 (or a new SQL file in `setup/`).
 
-## Skills check (placement)
+## Skills Assessment (placement)
 
-Learner flow: `/c/{slug}/assess` → `/assess/run` (one page per part) → `/assess/results`.
+Learner flow: `/c/{slug}/assess` → `/assess/run` → `/assess/results`. Three parts:
 
-1. **About your work** (profile questions: Excel version, how often, what for, goals; not scored)
-2. **Beginner**: self-rate each Beginner skill (1–5) + knowledge questions (with an "I'm not sure" choice)
-3. **Intermediate**, then **Advanced**: only if the previous level was passed
+1. **Getting started** — used Excel before? how often? Mac or PC? what for? one goal (not scored)
+2. **Your comfort level** — 6 areas rated 1–5 (Never done it … Could teach it), each tied to a skill/level.
+   The total (6–30) sets where questions start: **under 15 → Beginner, 15–23 → Intermediate, 24+ → Advanced**.
+3. **Scenario questions, one at a time** ("If you were asked to…"), each tied to a skill and level:
+   - after 4 questions in a level: **3+ right → move up**, **0–1 right → move down**, **2 right → 2 more** (4 of 6 to pass)
+   - **placement = the lowest level not passed** (or the top level if every level tried was passed)
+   - most people answer 8–14 questions; "I'm not sure" counts as not right
 
-Scoring (`src/lib/scoring.ts`, easy to tune): per skill/level `0.7 × knowledge + 0.3 × confidence`;
-a level passes at ≥ 0.70 with ≥ 60% knowledge correct. Suggested level = first level not passed
-(or the top level). Saved to `enrollments.suggested_level_id` and `attempts.result`.
-Progress saves after each part, so learners can stop and resume. Answer options are shuffled per learner;
-correct answers never reach the browser.
+Rules live in `src/lib/scoring.ts` (`ADAPTIVE`), tested in isolation. Progress saves after every answer
+(resume any time); options are shuffled per learner; correct answers never reach the browser; questions
+rotate through skills so one person doesn't get two questions on the same skill in a row.
+Results: strengths (skills answered right) and "what we'll work on" (the placement level's skills plus any
+missed skills below it). The level name is shown to learners only if `cohorts.show_level_to_learner` is on.
+With `ERROR_MODE=on`, the results page has a **Retake my assessment** button for testing.
 
-Results page shows strengths and "what we'll work on". The level name is shown to learners only when
-`cohorts.show_level_to_learner` is true (off by default).
-
-**Editing questions:** edit `setup/question-bank/excel.json`, run `npm run gen:questions` (validates: exactly one
-correct answer, known skill codes, no duplicates), then run the regenerated `setup/05-question-bank.sql` in Neon.
-New questions are added; existing prompts are skipped. Another subject (e.g. Claude) = another JSON file.
+**Editing questions:** edit `setup/question-bank/excel.json` (sections: `profile`, `comfort`, `knowledge`),
+run `npm run gen:questions` (validates: exactly one correct answer, known skill codes, no duplicates), then run
+`setup/question-bank.sql` in Neon. Questions are matched by prompt: new prompts are added, removed ones are
+retired (never deleted, so past answers stay intact). Another subject (e.g. Claude) = another JSON file.
 
 ## Sign-in
 
@@ -150,7 +154,7 @@ npm run dev                    # http://localhost:3000/c/demo
 - [x] Schema: subjects/skills, orgs/cohorts, enrollments, assessments, sessions, feedback, events
 - [x] Branded cohort page with registration (profile + consent)
 - [x] Sign in, sessions, password reset (email via Resend once configured)
-- [x] Skills check (profile questions, self-rating + knowledge checks, branching) → suggested level
+- [x] Skills Assessment: getting started, comfort check, adaptive scenario questions → suggested level
 - [ ] Admin: orgs, branding, cohorts, job functions
 - [ ] Placement: groups by level × job function, manual overrides
 - [ ] Sessions: schedule, skills covered, QR post-class survey, attendance
